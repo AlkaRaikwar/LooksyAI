@@ -16,8 +16,13 @@ import {
 } from "lucide-react";
 import "./style.css";
 
+
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || ""
+).replace(/\/$/, "");
+
 const api = async (path, opts = {}) => {
-  const response = await fetch("/api" + path, {
+  const response = await fetch(`${API_BASE_URL}/api${path}`, {
     headers: { "Content-Type": "application/json" },
     ...opts,
   });
@@ -30,6 +35,7 @@ const api = async (path, opts = {}) => {
 
   return data;
 };
+
 
 function App() {
   const [tab, setTab] = useState("Discover");
