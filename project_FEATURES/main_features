@@ -1,0 +1,16 @@
+LooksyAI — Current ZIP Features
+1. Shopping Dashboard – Shopping activities ke liye central dashboard.
+2. Conversational Shopping – Chat ke through shopping requirements dena.
+3. Basic NLP – User query se product, occasion aur budget identify karna.
+4. Real Product Search – SerpApi ke Google Shopping results se products fetch karna.
+5. Budget Filtering – Budget ke according products filter karna.
+6. Product Details – Product image, price, merchant, rating aur reviews display karna (jab source data available ho).
+7. Product Comparison Foundation – Different product listings ko normalise karna.
+8. Outfit Recommendations – Complete outfit ke basic suggestions.
+9. Shopping Cart – Products cart mein add aur remove karna.
+10. Wishlist – Favourite products save karna.
+11. Designer RFQ – Custom outfit ke liye designer request submit karna.
+12. Demo Checkout – Shopping order create karna without real payment.
+13. Order History – Placed demo orders dekhna.
+14. Ledger – Demo transaction activity dekhna.
+15. MongoDB Support – Database configured hone par data persist karna.
