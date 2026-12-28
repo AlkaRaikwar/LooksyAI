@@ -57,6 +57,7 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [searchInfo, setSearchInfo] = useState(null);
+  const [currentIntent, setCurrentIntent] = useState(null);
 
   const refresh = async () => {
     try {
@@ -93,62 +94,42 @@ function App() {
   async function send() {
     if (!query.trim() || busy) return;
 
-    const message = query;
-    setQuery("");
-    setChat((current) => [
-      ...current,
-      { role: "user", text: message },
-    ]);
+    const message = query.trim();
+    const history = chat.slice(-12).map((item) => ({
+      role: item.role,
+      content: item.text,
+    }));
 
+    setQuery("");
+    setChat((current) => [...current, { role: "user", text: message }]);
     setBusy(true);
-    setProducts([]);
-    setLook(null);
 
     try {
-      const intent = await api("/products/intent", {
-        method: "POST",
-        body: JSON.stringify({ message }),
-      });
-
-      if (intent.brief?.budget) {
-        setBudget(intent.brief.budget);
-      }
-
-      const found = await api("/products/search", {
+      const result = await api("/agent/chat", {
         method: "POST",
         body: JSON.stringify({
           message,
-          intent: intent.brief,
+          history,
+          previousIntent: currentIntent,
+          requestedCount: 5,
         }),
       });
 
-      setProducts(found.results || []);
-      setSearchInfo({
-        provider: found.provider,
-        count: found.resultCount,
-      });
+      setCurrentIntent(result.intent || currentIntent);
+      setProducts(result.products || []);
+      setSearchInfo(result.search?.status === "completed"
+        ? {
+            provider: result.search.provider,
+            count: result.search.resultCount,
+            query: result.search.query,
+          }
+        : null);
 
-      setChat((current) => [
-        ...current,
-        {
-          role: "assistant",
-          text: `I understood: ${intent.searchQuery}. ${
-            found.resultCount
-          } ranked live listings returned.${
-            found.notice ? " " + found.notice : ""
-          }`,
-        },
-      ]);
-
+      setChat((current) => [...current, { role: "assistant", text: result.reply }]);
       setTab("Discover");
     } catch (error) {
       setSearchInfo(null);
-
-      setChat((current) => [
-        ...current,
-        { role: "assistant", text: error.message },
-      ]);
-
+      setChat((current) => [...current, { role: "assistant", text: error.message }]);
       notify(error.message);
     } finally {
       setBusy(false);
