@@ -4,7 +4,7 @@ A runnable MERN-style AI shopping-agent prototype with:
 - React + Vite frontend
 - Node.js + Express API (ES modules)
 - MongoDB persistence when `MONGO_URI` is configured; in-memory demo mode otherwise
-- Conversational shopping brief, mock AI intent extraction, product discovery and comparison
+- Multi-turn conversational shopping agent with structured intent, context history and live Google Shopping search
 - Complete-look recommendations, budget allocation, cart, wishlist
 - Designer RFQ workflow
 - Sandbox checkout, order creation and auditable demo ledger
@@ -36,7 +36,7 @@ The server defaults to `http://localhost:5000`. The client proxies `/api` to it.
 ## Environment
 See `server/.env.example`. `MONGO_URI` is optional. Without it, the app runs with in-memory demo data (data resets when server restarts).
 
-`AI_PROVIDER=mock` uses a deterministic local shopping-intent parser. To connect a real LLM, implement/configure a provider adapter; no API key is included. Product providers are demo catalogue adapters, not live retailer integrations.
+`AI_API_KEY` enables the OpenAI-compatible conversational AI adapter. Configure `AI_BASE_URL` and `AI_MODEL` when using a compatible provider. Without an AI key, the API falls back to a clearly labelled basic intent parser; it does not provide full natural-language reasoning. Never commit API keys. `SERPAPI_KEY` is separately required for live Google Shopping results.
 
 ## Important limitations
 This is a working MVP/demo, not a production commerce or regulated financial product.
@@ -71,6 +71,6 @@ Add real authentication/authorization, validated retailer integrations and contr
 
 ## Live product search (Phase 1)
 
-The Discover chat calls `POST /api/products/search`, which uses SerpApi's Google Shopping engine. Add `SERPAPI_KEY` to `server/.env` (never commit this file), restart the backend, and search from the Discover chat. Results are normalised from Google Shopping fields and shown with retailer listing links. When a budget is specified, results without a numeric price are excluded and products above budget are filtered out. If SerpApi is not configured or returns an error, the app displays an error rather than substituting demo products.
+The Discover chat calls `POST /api/agent/chat`. When `AI_API_KEY` is configured, the conversational agent uses recent chat history and the collected intent to ask follow-up questions or trigger a product search. Product search uses SerpApi's Google Shopping engine; add `SERPAPI_KEY` to `server/.env` (never commit this file), restart the backend, and search from the Discover chat. Results are normalised from Google Shopping fields and shown with retailer listing links. When a budget is specified, results without a numeric price are excluded and products above budget are filtered out. If SerpApi is not configured or returns an error, the app displays an error rather than substituting demo products.
 
 This is a Google Shopping aggregator integration, not separate official Amazon/Flipkart/Myntra/AJIO partner API integrations. Ratings, review counts, stock, sizes, delivery and offer data may be missing or stale depending on the source result. Verify price and availability on the retailer page before purchase.
