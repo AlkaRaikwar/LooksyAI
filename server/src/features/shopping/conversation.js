@@ -112,9 +112,9 @@ export async function runShoppingConversation({
   message,
   history = [],
   previousIntent = null,
-  apiKey = process.env.AI_API_KEY,
-  baseUrl = process.env.AI_BASE_URL || "https://api.openai.com/v1",
-  model = process.env.AI_MODEL || DEFAULT_MODEL,
+  apiKey = process.env.GROQ_API_KEY || process.env.AI_API_KEY,
+  baseUrl,
+  model,
   fetchImpl = fetch
 }) {
   const cleanMessage = String(message || "").trim();
@@ -128,6 +128,19 @@ export async function runShoppingConversation({
   if (!apiKey) {
     return fallbackConversation({ message: cleanMessage, history, previousIntent });
   }
+
+  const configuredProvider = String(process.env.AI_PROVIDER || "").trim().toLowerCase();
+  const provider = configuredProvider || (
+    process.env.GROQ_API_KEY || String(apiKey).startsWith("gsk_") ? "groq" : "openai"
+  );
+  const resolvedBaseUrl = (
+    baseUrl ||
+    process.env.AI_BASE_URL ||
+    (provider === "groq" ? "https://api.groq.com/openai/v1" : "https://api.openai.com/v1")
+  ).replace(/\/$/, "");
+  const resolvedModel = model || process.env.AI_MODEL || (
+    provider === "groq" ? "openai/gpt-oss-20b" : DEFAULT_MODEL
+  );
 
   const safeHistory = (Array.isArray(history) ? history : [])
     .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
@@ -146,14 +159,14 @@ export async function runShoppingConversation({
 
   let response;
   try {
-    response = await fetchImpl(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
+    response = await fetchImpl(`${resolvedBaseUrl}/chat/completions`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        model,
+        model: resolvedModel,
         temperature: 0.35,
         response_format: { type: "json_object" },
         messages

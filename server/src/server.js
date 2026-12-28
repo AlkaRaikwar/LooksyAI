@@ -47,8 +47,8 @@ app.get("/api/health", (req, res) => {
     productSearch: process.env.SERPAPI_KEY
       ? "serpapi-configured"
       : "not-configured",
-    conversationalAI: process.env.AI_API_KEY
-      ? "configured"
+    conversationalAI: (process.env.GROQ_API_KEY || process.env.AI_API_KEY)
+      ? `${process.env.AI_PROVIDER || (process.env.GROQ_API_KEY || String(process.env.AI_API_KEY || "").startsWith("gsk_") ? "groq" : "openai")}-configured`
       : "not-configured",
     database: process.env.MONGO_URI
       ? "mongo-configured"
@@ -71,7 +71,7 @@ app.post("/api/agent/chat", async (req, res, next) => {
       message: req.body?.message,
       history: req.body?.history,
       previousIntent: req.body?.previousIntent,
-      apiKey: process.env.AI_API_KEY,
+      apiKey: process.env.GROQ_API_KEY || process.env.AI_API_KEY,
       baseUrl: process.env.AI_BASE_URL,
       model: process.env.AI_MODEL
     });

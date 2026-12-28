@@ -63,3 +63,36 @@ test("empty messages are rejected", async () => {
     error => error.status === 400 && error.code === "EMPTY_MESSAGE"
   );
 });
+
+
+test("Groq key automatically selects the Groq endpoint and free-tier model", async () => {
+  let requestedUrl;
+  let requestBody;
+  const result = await runShoppingConversation({
+    message: "Help me choose a black outfit",
+    apiKey: "gsk_test_key",
+    fetchImpl: async (url, options) => {
+      requestedUrl = url;
+      requestBody = JSON.parse(options.body);
+      return {
+        ok: true,
+        json: async () => ({
+          choices: [{
+            message: {
+              content: JSON.stringify({
+                reply: "I can help you find a black outfit.",
+                nextStep: "search_products",
+                question: null,
+                intent: { product: "outfit", colour: "black", budget: null }
+              })
+            }
+          }]
+        })
+      };
+    }
+  });
+
+  assert.equal(requestedUrl, "https://api.groq.com/openai/v1/chat/completions");
+  assert.equal(requestBody.model, "openai/gpt-oss-20b");
+  assert.equal(result.aiEnabled, true);
+});
