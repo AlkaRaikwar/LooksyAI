@@ -1,0 +1,194 @@
+import { parseShoppingIntent, buildShoppingQuery } from "./intent.js";
+
+const DEFAULT_MODEL = "gpt-4o-mini";
+const MAX_HISTORY_MESSAGES = 12;
+
+const SYSTEM_PROMPT = `You are LooksyAI, a thoughtful personal fashion stylist and shopping agent for users in India.
+
+Your job is to understand the complete meaning of the user's request, not just extract a product keyword. Preserve context across turns. Ask one concise follow-up question only when an answer materially improves the recommendation. Do not repeat questions the user already answered.
+
+Understand and retain: product/category, occasion, colour, aesthetic, desired impression, budget and currency, location, fit/silhouette, fabric, size, and optional personal styling profile. Never infer body measurements, skin tone, age, gender, or other personal attributes. Ask for optional profile details only when relevant and explain why.
+
+Return ONLY valid JSON with this exact shape:
+{
+  "reply": "natural conversational response to the user",
+  "nextStep": "ask_question" | "search_products" | "designer_search",
+  "question": null or "one concise question",
+  "intent": {
+    "product": null,
+    "colour": null,
+    "occasion": null,
+    "styleGoals": [],
+    "budget": null,
+    "currency": "INR",
+    "location": null,
+    "fit": null,
+    "fabric": null,
+    "size": null,
+    "bodyProfile": {},
+    "constraints": [],
+    "searchQuery": ""
+  }
+}
+
+Rules:
+- Keep the user's budget as a hard limit unless they explicitly approve changing it.
+- Choose search_products when there is enough information to search; do not ask unnecessary questions.
+- Choose designer_search only when the user explicitly wants custom design or no suitable purchasable option has been found.
+- Never claim that a product exists, is available, or matches until real search results are supplied.
+- Never invent retailers, designers, phone numbers, prices, delivery dates, quotes, reviews, or conversations.
+- If the user asks how to trust products, explain that you will show source links and available evidence, not make unsupported guarantees.
+- Preserve prior intent when the latest message adds or corrects a detail.
+- Use natural, warm, concise language. Avoid robotic summaries such as "I understood: dress black India".
+`;
+
+function safeJson(value) {
+  if (typeof value !== "string") return null;
+  const cleaned = value.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    return null;
+  }
+}
+
+function normalizeIntent(intent, message) {
+  const fallback = parseShoppingIntent(message);
+  const source = intent && typeof intent === "object" ? intent : {};
+
+  return {
+    product: source.product || fallback.product,
+    colour: source.colour || source.color || fallback.colour,
+    occasion: source.occasion || fallback.occasion,
+    styleGoals: Array.isArray(source.styleGoals) ? source.styleGoals.slice(0, 10) : [],
+    budget: Number.isFinite(Number(source.budget)) && source.budget !== null
+      ? Number(source.budget)
+      : fallback.budget,
+    currency: source.currency || "INR",
+    location: source.location || null,
+    fit: source.fit || null,
+    fabric: source.fabric || null,
+    size: source.size || null,
+    bodyProfile: source.bodyProfile && typeof source.bodyProfile === "object"
+      ? source.bodyProfile
+      : {},
+    constraints: Array.isArray(source.constraints) ? source.constraints.slice(0, 12) : [],
+    searchQuery: String(source.searchQuery || buildShoppingQuery(fallback)).slice(0, 300)
+  };
+}
+
+function fallbackConversation({ message, history = [], previousIntent = null }) {
+  const parsed = parseShoppingIntent(message);
+  const prior = previousIntent && typeof previousIntent === "object" ? previousIntent : {};
+  const intent = {
+    ...prior,
+    ...parsed,
+    product: parsed.product || prior.product || null,
+    colour: parsed.colour || prior.colour || null,
+    occasion: parsed.occasion || prior.occasion || null,
+    budget: parsed.budget ?? prior.budget ?? null,
+    styleGoals: prior.styleGoals || [],
+    constraints: prior.constraints || [],
+    searchQuery: ""
+  };
+  const hasCoreRequest = Boolean(intent.product || intent.colour || intent.occasion);
+  const reply = hasCoreRequest
+    ? "I have the basic shopping details. To provide genuinely personalized styling and multi-turn recommendations, configure the AI provider using AI_API_KEY. I can still run the current live product search from the details captured so far."
+    : "Tell me the item, occasion, preferred style and budget. You can also add details over multiple messages; I will keep the context during this chat.";
+  return {
+    reply,
+    nextStep: hasCoreRequest ? "search_products" : "ask_question",
+    question: hasCoreRequest ? null : "What occasion are you dressing for, and what budget should I keep?",
+    intent: normalizeIntent(intent, message),
+    aiEnabled: false,
+    historyCount: Array.isArray(history) ? history.length : 0
+  };
+}
+
+export async function runShoppingConversation({
+  message,
+  history = [],
+  previousIntent = null,
+  apiKey = process.env.AI_API_KEY,
+  baseUrl = process.env.AI_BASE_URL || "https://api.openai.com/v1",
+  model = process.env.AI_MODEL || DEFAULT_MODEL,
+  fetchImpl = fetch
+}) {
+  const cleanMessage = String(message || "").trim();
+  if (!cleanMessage) {
+    const error = new Error("Please tell me what you want to find or design.");
+    error.status = 400;
+    error.code = "EMPTY_MESSAGE";
+    throw error;
+  }
+
+  if (!apiKey) {
+    return fallbackConversation({ message: cleanMessage, history, previousIntent });
+  }
+
+  const safeHistory = (Array.isArray(history) ? history : [])
+    .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
+    .slice(-MAX_HISTORY_MESSAGES)
+    .map(item => ({ role: item.role, content: item.content.slice(0, 2000) }));
+
+  const messages = [
+    { role: "system", content: SYSTEM_PROMPT },
+    ...(previousIntent ? [{
+      role: "system",
+      content: `Previously collected shopping intent (preserve unless user changes it): ${JSON.stringify(previousIntent).slice(0, 3000)}`
+    }] : []),
+    ...safeHistory,
+    { role: "user", content: cleanMessage.slice(0, 4000) }
+  ];
+
+  let response;
+  try {
+    response = await fetchImpl(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.35,
+        response_format: { type: "json_object" },
+        messages
+      }),
+      signal: AbortSignal.timeout(25000)
+    });
+  } catch {
+    const error = new Error("The AI stylist could not be reached. Please try again in a moment.");
+    error.status = 502;
+    error.code = "AI_PROVIDER_UNAVAILABLE";
+    throw error;
+  }
+
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error("The AI provider request failed. Check the AI provider configuration and account quota.");
+    error.status = response.status === 429 ? 429 : 502;
+    error.code = "AI_PROVIDER_REQUEST_FAILED";
+    throw error;
+  }
+
+  const result = safeJson(payload.choices?.[0]?.message?.content);
+  if (!result || typeof result.reply !== "string") {
+    const error = new Error("The AI stylist returned an invalid response. Please try again.");
+    error.status = 502;
+    error.code = "AI_RESPONSE_INVALID";
+    throw error;
+  }
+
+  const nextStep = ["ask_question", "search_products", "designer_search"].includes(result.nextStep)
+    ? result.nextStep
+    : "ask_question";
+
+  return {
+    reply: result.reply.slice(0, 1200),
+    nextStep,
+    question: typeof result.question === "string" ? result.question.slice(0, 400) : null,
+    intent: normalizeIntent(result.intent, cleanMessage),
+    aiEnabled: true
+  };
+}
