@@ -44,7 +44,7 @@ Rules:
 
 function safeJson(value) {
   if (typeof value !== "string") return null;
-  ).replace(/\/$/, "");
+  const cleaned = value.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   try {
     return JSON.parse(cleaned);
   } catch {
