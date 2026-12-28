@@ -52,9 +52,12 @@ function safeJson(value) {
   }
 }
 
-function normalizeIntent(intent, message) {
+function normalizeIntent(intent, message, previousIntent = null) {
   const fallback = parseShoppingIntent(message);
-  const source = intent && typeof intent === "object" ? intent : {};
+  const source = {
+    ...(previousIntent && typeof previousIntent === "object" ? previousIntent : {}),
+    ...(intent && typeof intent === "object" ? intent : {})
+  };
 
   return {
     product: source.product || fallback.product,
@@ -99,7 +102,7 @@ function fallbackConversation({ message, history = [], previousIntent = null }) 
     reply,
     nextStep: hasCoreRequest ? "search_products" : "ask_question",
     question: hasCoreRequest ? null : "What occasion are you dressing for, and what budget should I keep?",
-    intent: normalizeIntent(intent, message),
+    intent: normalizeIntent(intent, message, prior),
     aiEnabled: false,
     historyCount: Array.isArray(history) ? history.length : 0
   };
@@ -188,7 +191,7 @@ export async function runShoppingConversation({
     reply: result.reply.slice(0, 1200),
     nextStep,
     question: typeof result.question === "string" ? result.question.slice(0, 400) : null,
-    intent: normalizeIntent(result.intent, cleanMessage),
+    intent: normalizeIntent(result.intent, cleanMessage, previousIntent),
     aiEnabled: true
   };
 }
