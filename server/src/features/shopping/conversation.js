@@ -44,7 +44,7 @@ Rules:
 
 function safeJson(value) {
   if (typeof value !== "string") return null;
-  const cleaned = value.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  ).replace(/\/$/, "");
   try {
     return JSON.parse(cleaned);
   } catch {
@@ -137,7 +137,7 @@ export async function runShoppingConversation({
     baseUrl ||
     process.env.AI_BASE_URL ||
     (provider === "groq" ? "https://api.groq.com/openai/v1" : "https://api.openai.com/v1")
-  ).replace(/\\/$/, "");
+  ).replace(/\/$/, "");
   const resolvedModel = model || process.env.AI_MODEL || (
     provider === "groq" ? "openai/gpt-oss-20b" : DEFAULT_MODEL
   );
@@ -159,7 +159,7 @@ export async function runShoppingConversation({
 
   let response;
   try {
-    response = await fetchImpl(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
+    response = await fetchImpl(`${resolvedBaseUrl}/chat/completions`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
