@@ -1,4 +1,3 @@
-
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -13,6 +12,10 @@ import {
 } from "./store.js";
 
 import { createShoppingRouter } from "./routes/shopping.js";
+import { runShoppingConversation } from "./features/shopping/conversation.js";
+import { normalizeShoppingProduct } from "./features/shopping/products.js";
+import { rankProducts } from "./features/shopping/ranking.js";
+import { searchGoogleShopping } from "./providers/serpapi.js";
 
 const app = express();
 
@@ -25,12 +28,27 @@ app.use(morgan("dev"));
 
 const money = value => Math.max(0, Number(value) || 0);
 
+function buildAgentSearchQuery(intent = {}) {
+  return [
+    intent.product,
+    intent.colour,
+    intent.occasion,
+    ...(Array.isArray(intent.styleGoals) ? intent.styleGoals : []),
+    intent.fit,
+    intent.fabric,
+    "India"
+  ].filter(Boolean).join(" ").slice(0, 300);
+}
+
 // Health check
 app.get("/api/health", (req, res) => {
   res.json({
     status: "ok",
     productSearch: process.env.SERPAPI_KEY
       ? "serpapi-configured"
+      : "not-configured",
+    conversationalAI: process.env.AI_API_KEY
+      ? "configured"
       : "not-configured",
     database: process.env.MONGO_URI
       ? "mongo-configured"
@@ -46,21 +64,76 @@ app.use(
   })
 );
 
-// Shopping chat
-app.post("/api/agent/chat", (req, res) => {
-  const message = String(req.body?.message || "").trim();
-
-  if (!message) {
-    return res.status(400).json({
-      error: "Please describe what you want to shop for."
+// Context-aware shopping conversation and live product search
+app.post("/api/agent/chat", async (req, res, next) => {
+  try {
+    const conversation = await runShoppingConversation({
+      message: req.body?.message,
+      history: req.body?.history,
+      previousIntent: req.body?.previousIntent,
+      apiKey: process.env.AI_API_KEY,
+      baseUrl: process.env.AI_BASE_URL,
+      model: process.env.AI_MODEL
     });
-  }
 
-  res.json({
-    reply: "I understood your shopping brief and prepared a focused product search.",
-    brief: null,
-    mode: "shopping-intent"
-  });
+    if (conversation.nextStep !== "search_products") {
+      return res.json({
+        ...conversation,
+        products: [],
+        search: null
+      });
+    }
+
+    if (!process.env.SERPAPI_KEY) {
+      return res.json({
+        ...conversation,
+        reply: `${conversation.reply} Live product search is not configured yet, so I cannot verify current listings.`,
+        products: [],
+        search: { status: "not-configured" }
+      });
+    }
+
+    const query = conversation.intent.searchQuery ||
+      buildAgentSearchQuery(conversation.intent);
+
+    const providerResult = await searchGoogleShopping({
+      query,
+      apiKey: process.env.SERPAPI_KEY
+    });
+
+    const normalized = providerResult.products
+      .map(normalizeShoppingProduct)
+      .filter(Boolean)
+      .map(product => ({
+        ...product,
+        category: conversation.intent.product || "apparel"
+      }));
+
+    const results = rankProducts(
+      normalized,
+      conversation.intent,
+      Number(req.body?.requestedCount) || 5
+    );
+
+    const searchSummary = results.length
+      ? ` I found ${results.length} live listings from Google Shopping. Review the retailer links and product details before deciding.`
+      : " I could not find listings that meet the current filters. I will not invent products or claim a match. The custom-designer outreach workflow is a future integration and has not contacted any designer.";
+
+    return res.json({
+      ...conversation,
+      reply: `${conversation.reply}${searchSummary}`,
+      products: results,
+      search: {
+        status: "completed",
+        provider: "SerpApi Google Shopping",
+        query,
+        resultCount: results.length,
+        searchId: providerResult.searchId
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
 // Look builder - pending integration
@@ -134,7 +207,7 @@ app.post("/api/wishlist", async (req, res) => {
   res.status(201).json(saved);
 });
 
-// Designer RFQ
+// Designer RFQ - currently stored as a request; no real designer is contacted.
 app.post("/api/designers/rfq", async (req, res) => {
   const { description, occasion, budget, location } = req.body || {};
 
