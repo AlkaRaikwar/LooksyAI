@@ -190,6 +190,8 @@ function App() {
 
     setStylingBusy(true);
     setStylingApproved(false);
+    setShoppingImageConsent(false);
+    setOutfitShopping(null);
     try {
       const result = await api("/styling/looks", {
         method: "POST",
@@ -606,6 +608,8 @@ function App() {
                         setStylingBrief(event.target.value);
                         setStylingLook(null);
                         setStylingApproved(false);
+                        setShoppingImageConsent(false);
+                        setOutfitShopping(null);
                       }}
                       placeholder="e.g. I need a classy wedding guest look for an evening function. I prefer understated luxury, jewel tones and a modern silhouette. Keep the complete look under ₹5,000."
                       maxLength={2000}
@@ -758,7 +762,7 @@ function App() {
                                 {shoppingBusy ? "Finding products..." : "Find products for this look"}
                               </button>
                             </div>
-                            <label className="approved-look-consent"><input type="checkbox" checked={shoppingImageConsent} onChange={(event) => setShoppingImageConsent(event.target.checked)} /> Share this generated outfit preview with Groq so the shopping agent can visually identify the garments, footwear and accessories. This is separate from the earlier fal.ai photo consent.</label>
+                            <label className="approved-look-consent"><input type="checkbox" checked={shoppingImageConsent} onChange={(event) => { setShoppingImageConsent(event.target.checked); if (!event.target.checked) setOutfitShopping(null); }} /> Share this generated outfit preview with Groq so the shopping agent can visually identify the garments, footwear and accessories. This is separate from the earlier fal.ai photo consent.</label>
                             <small>Search uses live Google Shopping listings via SerpApi. Prices and availability can change on retailer sites.</small>
                           </div>
                           {outfitShopping && (
