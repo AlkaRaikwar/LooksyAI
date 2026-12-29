@@ -676,7 +676,7 @@ function App() {
                         </div>
                         <label className="styling-consent">
                           <input type="checkbox" checked={stylingPhotoConsent} onChange={(event) => setStylingPhotoConsent(event.target.checked)} />
-                          <span>I agree to send this photo to fal.ai to create my styling preview. LooksyAI does not save it; the provider upload and generated preview are configured to expire after one hour.</span>
+                          <span>I agree to send this photo to fal.ai to create my styling preview. The temporary CDN link is publicly accessible to anyone who has the URL until it expires. LooksyAI does not save it; upload and preview are configured to expire after one hour.</span>
                         </label>
                       </>
                     )}
@@ -719,7 +719,7 @@ function App() {
                     )}
                   </div>
                 </div>
-                <p className="styling-privacy-note">Personal photos are optional. If you upload one, it is sent to fal.ai only after your consent. Request-history storage is disabled for generation requests, and the uploaded reference / generated preview are set to expire after one hour.</p>
+                <p className="styling-privacy-note">Personal photos are optional. If you upload one, it is sent to fal.ai only after your consent. The temporary fal.ai CDN links are publicly accessible to anyone who has the URL until expiry. Request-history storage is disabled, and uploaded reference / generated media are configured for one-hour expiry.</p>
               </section>
 
               <section className="products-section">
