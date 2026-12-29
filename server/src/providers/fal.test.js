@@ -115,6 +115,7 @@ test("personal reference photos are uploaded with an expiry and sent to the edit
   assert.equal(calls.some(call => call.url.includes("/storage/upload/initiate")), true);
   const uploadCall = calls.find(call => call.url === "https://storage.googleapis.com/test-upload/reference");
   assert.equal(uploadCall.options.method, "PUT");
+  assert.deepEqual(JSON.parse(uploadCall.options.headers["X-Fal-Object-Lifecycle"]), { expiration_duration_seconds: 3600 });
   const submitCall = calls.find(call => call.url === "https://queue.fal.run/fal-ai/nano-banana-2/edit");
   const body = JSON.parse(submitCall.options.body);
   assert.deepEqual(body.image_urls, ["https://v3b.fal.media/files/b/test/reference.jpg"]);
