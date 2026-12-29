@@ -16,6 +16,7 @@ import { runShoppingConversation } from "./features/shopping/conversation.js";
 import { normalizeShoppingProduct } from "./features/shopping/products.js";
 import { rankProducts } from "./features/shopping/ranking.js";
 import { searchGoogleShopping } from "./providers/serpapi.js";
+import { generateLookImage } from "./providers/fal.js";
 
 const app = express();
 
@@ -50,6 +51,7 @@ app.get("/api/health", (req, res) => {
     conversationalAI: (process.env.GROQ_API_KEY || process.env.AI_API_KEY)
       ? `${process.env.AI_PROVIDER || (process.env.GROQ_API_KEY || String(process.env.AI_API_KEY || "").startsWith("gsk_") ? "groq" : "openai")}-configured`
       : "not-configured",
+    imageGeneration: process.env.FAL_KEY ? "fal-configured" : "not-configured",
     database: process.env.MONGO_URI
       ? "mongo-configured"
       : "memory-demo"
@@ -186,12 +188,58 @@ app.post("/api/agent/chat", async (req, res, next) => {
   }
 });
 
-// Look builder - pending integration
-app.post("/api/styling/looks", (req, res) => {
-  res.status(501).json({
-    error: "Complete-look recommendations are not connected to live product discovery yet.",
-    code: "LOOK_BUILDER_PENDING"
-  });
+// Personalised look concept generation. The uploaded reference photo is sent to fal.ai
+// only after explicit user consent and is not persisted by LooksyAI.
+app.post("/api/styling/looks", async (req, res, next) => {
+  try {
+    const brief = String(req.body?.brief || "").trim();
+    if (!brief || brief.length > 2000) {
+      const error = new Error("Describe the look you want in 1–2,000 characters.");
+      error.status = 400;
+      error.code = "INVALID_STYLING_BRIEF";
+      throw error;
+    }
+
+    const photo = req.body?.photo || null;
+    if (photo && req.body?.photoConsent !== true) {
+      const error = new Error("Please confirm consent before sending your reference photo to the image provider.");
+      error.status = 400;
+      error.code = "PHOTO_CONSENT_REQUIRED";
+      throw error;
+    }
+
+    const allowedProfileFields = [
+      "occasion", "aesthetic", "colour", "budget",
+      "desiredImpression", "fitPreference", "size", "height", "fitNotes"
+    ];
+    const rawProfile = req.body?.profile && typeof req.body.profile === "object"
+      ? req.body.profile
+      : {};
+    const profile = Object.fromEntries(
+      allowedProfileFields
+        .filter(key => typeof rawProfile[key] === "string")
+        .map(key => [key, rawProfile[key].trim().slice(0, 180)])
+        .filter(([, value]) => value)
+    );
+    const refinement = String(req.body?.refinement || "").trim().slice(0, 600);
+
+    const generated = await generateLookImage({
+      brief,
+      profile,
+      refinement,
+      photoDataUrl: photo
+    });
+
+    return res.json({
+      status: "generated",
+      ...generated,
+      profile,
+      brief,
+      note: "Concept preview only. It does not guarantee exact fit, measurements, price or product availability."
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
 // Cart

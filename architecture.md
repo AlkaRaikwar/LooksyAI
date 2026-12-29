@@ -26,6 +26,8 @@ Node.js ES Modules + Express (server)
   |
   |-- /api/products/* -> shopping.js -> SerpApi -> normalize/rank
   |
+  |-- /api/styling/looks -> providers/fal.js -> fal.ai Nano Banana 2
+  |
   |-- cart / wishlist / RFQ / checkout / orders / ledger
   |     '-- store.js
   |
@@ -61,6 +63,7 @@ Persistence:
 
 - **Groq / OpenAI-compatible chat API:** conversational intent extraction and responses. The configured provider, base URL and model are controlled by environment variables. Groq can be configured with `GROQ_API_KEY`.
 - **SerpApi Google Shopping:** product listing discovery using the `google_shopping` engine and India locale parameters. This is an aggregator integration, not a direct retailer API contract.
+- **fal.ai Nano Banana 2:** optional image-edit / text-to-image provider for one personalised look concept. Requires the server-only `FAL_KEY`; Groq does not generate these images.
 
 ## 4. Repository structure
 
@@ -92,7 +95,9 @@ Persistence:
         |       |-- ranking.js
         |       '-- *.test.js
         |-- providers/
-        |   '-- serpapi.js
+        |   |-- serpapi.js
+        |   |-- fal.js
+        |   '-- fal.test.js
         '-- routes/
             '-- shopping.js
 ```
@@ -130,6 +135,10 @@ Ranks and filters normalized listings using the structured shopping intent, incl
 
 Encapsulates the SerpApi HTTP request, India locale, timeout handling and provider error mapping. Keep external provider-specific code inside this boundary.
 
+### `server/src/providers/fal.js`
+
+Encapsulates fal.ai CDN reference-photo upload, Nano Banana 2 queue submission/status/result handling, image URL validation and provider error mapping. It requests one 1K image and disables request-history payload storage. Keep the FAL key on the backend only.
+
 ### `server/src/routes/shopping.js`
 
 Creates the `/api/products` router, including intent parsing and Google Shopping search.
@@ -148,7 +157,7 @@ All routes are mounted by the Express server.
 | POST | `/api/agent/chat` | Conversational shopping; may invoke Google Shopping search |
 | POST | `/api/products/intent` | Deterministic structured intent extraction |
 | POST | `/api/products/search` | Google Shopping search, normalization and ranking |
-| POST | `/api/styling/looks` | Currently returns HTTP 501; look builder is pending |
+| POST | `/api/styling/looks` | Generates one personalised full-body outfit concept through fal.ai; personal photo is optional and requires explicit consent |
 | GET/POST/DELETE | `/api/cart`, `/api/cart/:id` | Demo cart operations |
 | GET/POST | `/api/wishlist` | Wishlist operations |
 | POST/GET | `/api/designers/rfq` | Stores and lists demo designer requests; no designer is contacted |
@@ -202,6 +211,8 @@ Backend variables are listed in `server/.env.example`. Important names:
 | `AI_PROVIDER` | Provider selection |
 | `AI_BASE_URL` | OpenAI-compatible API base URL |
 | `AI_MODEL` | Chat model name |
+| `FAL_KEY` | fal.ai image-generation API credential (server only) |
+| `FAL_IMAGE_MODEL` | Optional fal.ai image model override; defaults to `fal-ai/nano-banana-2` |
 
 The frontend may use `VITE_API_BASE_URL` to target the deployed backend. Only expose non-secret variables prefixed with `VITE_` to browser code.
 
@@ -257,7 +268,7 @@ Confirm the actual hosting settings before changing deployment configuration. A 
 - No direct official retailer integrations or guaranteed live inventory.
 - Google Shopping result completeness and attributes depend on the provider response.
 - Chat supports basic image understanding through Groq vision and user-supplied product URL references. Garment segmentation and visual embeddings are not implemented.
-- `/api/styling/looks` is not implemented and returns 501.
+- `/api/styling/looks` generates a one-image personalised outfit concept through fal.ai when `FAL_KEY` is configured. The UI requires explicit consent before sending an optional personal photo. Approval and preview state are client-side only; the endpoint does not persist user photos or generated looks.
 - Designer RFQs are stored as demo requests; there is no live designer network or dispatch.
 - Checkout is sandbox-only; no payment gateway, settlement or verified webhook.
 - Ledger records are informational; no wallet balance, custody, savings or investment product.
@@ -265,3 +276,14 @@ Confirm the actual hosting settings before changing deployment configuration. A 
 - Automated tests cover selected backend behavior; do not assume comprehensive integration or end-to-end coverage.
 
 These are explicit boundaries. Update this section as capabilities are implemented and verified, not merely planned.
+
+
+## 12. Personalised look generation (Feature 1)
+
+The Discover page includes a Look Studio form for a natural-language styling brief and optional user-entered preferences (occasion, aesthetic, colour, budget, desired impression, fit preference, usual size, height and self-described fit notes). These fields are optional except for the main brief. LooksyAI does not infer measurements or collect weight.
+
+When the user uploads a personal reference photo, the UI requires explicit consent before sending it to the backend. The backend validates JPG/PNG/WEBP and a 2 MB maximum, uploads the image to fal.ai CDN, then calls the Nano Banana 2 edit endpoint. Without a photo, it calls the text-to-image endpoint. It requests one 1K portrait concept and polls the provider queue. The provider adapter is isolated in `server/src/providers/fal.js`; configure `FAL_KEY` and optionally `FAL_IMAGE_MODEL` in the backend environment. The default model is `fal-ai/nano-banana-2`.
+
+Privacy controls: request-history storage is disabled using `X-Fal-Store-IO: 0`; the input upload and generated media are configured with a one-hour CDN expiration preference. fal.ai notes that request-history storage and CDN media retention are separate controls, and Zero Data Retention is not enabled by default. This integration does not store the user's photo or generated preview in LooksyAI's database. The browser keeps the generated preview and approval state in memory only; refresh clears it. The image URL is publicly accessible to anyone who has it until its configured one-hour expiry. A user can request targeted refinements before approving the concept.
+
+Approval currently records client-side state only. Product matching against the approved concept is the next feature, not part of this implementation. The preview is illustrative and cannot guarantee exact fit, body measurements or availability of purchasable items.

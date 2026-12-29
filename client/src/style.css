@@ -65,3 +65,50 @@
     max-width: min(100%, 190px);
   }
 }
+
+
+/* Personalised look generation and approval */
+.styling-studio{margin-top:30px;padding:25px;background:#fffefa;border:1px solid #eee8df;border-radius:14px}
+.styling-studio .section-head{align-items:flex-start;gap:18px}
+.styling-studio .section-head h2{font:600 25px 'Playfair Display';margin:7px 0}
+.styling-intro{max-width:620px;color:#827a6f;font-size:12px;line-height:1.7;margin:8px 0 0}
+.styling-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);gap:22px;margin-top:22px}
+.styling-form{display:flex;flex-direction:column;gap:13px;min-width:0}
+.styling-label,.styling-field label,.styling-review label{display:block;font-size:10px;font-weight:600;color:#81796d;margin-bottom:6px}
+.styling-brief,.styling-field input,.styling-review textarea{width:100%;border:1px solid #e5ded3;border-radius:8px;padding:11px 12px;font:12px/1.6 'DM Sans';color:#302c25;background:#fff;outline-color:#b38b5b;resize:vertical}
+.styling-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.styling-field{min-width:0}
+.styling-field input{height:40px}
+.styling-photo-box{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;border:1px dashed #d9cdbb;border-radius:9px;background:#faf8f4}
+.styling-photo-box b,.styling-photo-box small{display:block}
+.styling-photo-box b{font-size:11px}
+.styling-photo-box small{font-size:9px;color:#948a7d;margin-top:4px}
+.styling-upload{display:inline-flex;align-items:center;gap:6px;padding:9px 11px;border:1px solid #e7ddcf;border-radius:7px;background:#fff;color:#80613d;font:600 10px 'DM Sans';cursor:pointer;white-space:nowrap}
+.styling-upload input{display:none}
+.styling-photo-preview{display:flex;align-items:center;gap:11px;padding:8px;border:1px solid #eee8df;border-radius:9px}
+.styling-photo-preview img{width:54px;height:65px;object-fit:cover;border-radius:6px}
+.styling-photo-preview b{display:block;font-size:10px;overflow-wrap:anywhere}
+.styling-photo-preview .textbtn{margin-top:7px;padding:0}
+.styling-consent{display:flex;align-items:flex-start;gap:8px;color:#81796d;font-size:10px;line-height:1.6}
+.styling-consent input{margin:2px 0 0;accent-color:#8d6c43}
+.styling-generate{justify-content:center;min-height:43px;margin-top:3px}
+.styling-generate:disabled{opacity:.45;cursor:not-allowed}
+.styling-preview{min-height:420px;display:flex;flex-direction:column;align-items:stretch;justify-content:center;overflow:hidden;border:1px solid #eee8df;border-radius:11px;background:#f6f2eb}
+.styling-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:35px;text-align:center;color:#a17d4e}
+.styling-placeholder b{font:600 18px 'Playfair Display';color:#51483d}
+.styling-placeholder span{max-width:270px;color:#8d8579;font-size:11px;line-height:1.7}
+.styling-result-image{display:block;width:100%;max-height:580px;object-fit:contain;background:#eee8df}
+.styling-result-copy{padding:15px 16px 4px}
+.styling-result-copy p{font:500 13px/1.6 'DM Sans';color:#5e574d;margin:7px 0}
+.styling-result-copy small{display:block;color:#958b7e;font-size:9px;line-height:1.6}
+.styling-review{padding:14px 16px 16px}
+.styling-review textarea{min-height:65px}
+.styling-actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.styling-actions .secondary{margin:0}
+.styling-actions .primary{min-height:35px}
+.styling-approved{display:flex;flex-direction:column;gap:4px;margin:12px 16px 16px;padding:12px;background:#edf3ec;border-radius:8px;color:#426b49}
+.styling-approved b{font-size:11px}
+.styling-approved span{font-size:10px;line-height:1.5}
+.styling-privacy-note{margin:15px 0 0;color:#999083;font-size:9px;line-height:1.6}
+@media(max-width:950px){.styling-layout{grid-template-columns:1fr}.styling-preview{min-height:300px}}
+@media(max-width:600px){.styling-studio{padding:17px}.styling-studio .section-head{flex-direction:column}.styling-fields{grid-template-columns:1fr}.styling-preview{min-height:250px}.styling-actions{flex-direction:column;align-items:stretch}.styling-actions button{justify-content:center;width:100%}}

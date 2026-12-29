@@ -5,7 +5,7 @@ A runnable MERN-style AI shopping-agent prototype with:
 - Node.js + Express API (ES modules)
 - MongoDB persistence when `MONGO_URI` is configured; in-memory demo mode otherwise
 - Multi-turn conversational shopping agent with structured intent, context history and live Google Shopping search
-- Complete-look recommendations, budget allocation, cart, wishlist
+- Personalised outfit concept generation (fal.ai, optional key), cart and wishlist
 - Designer RFQ workflow
 - Sandbox checkout, order creation and auditable demo ledger
 - Wishlist monitoring demo endpoint
@@ -36,7 +36,7 @@ The server defaults to `http://localhost:5000`. The client proxies `/api` to it.
 ## Environment
 See `server/.env.example`. `MONGO_URI` is optional. Without it, the app runs with in-memory demo data (data resets when server restarts).
 
-`GROQ_API_KEY` enables the Groq conversational AI adapter (free tier subject to Groq's rate limits). The default Groq configuration is `AI_PROVIDER=groq`, `AI_BASE_URL=https://api.groq.com/openai/v1`, and `AI_MODEL=openai/gpt-oss-20b`. The server also supports an OpenAI-compatible provider through `AI_API_KEY`, `AI_PROVIDER=openai`, `AI_BASE_URL`, and `AI_MODEL`. A Groq key beginning with `gsk_` is automatically detected even when stored in the legacy `AI_API_KEY` variable. Without an AI key, the API falls back to a basic intent parser; it does not provide full natural-language reasoning. Never commit API keys. `SERPAPI_KEY` is separately required for live Google Shopping results.
+`FAL_KEY` enables fal.ai image generation for the Look Studio; it is a separate paid provider from Groq. `FAL_IMAGE_MODEL` is optional. `GROQ_API_KEY` enables the Groq conversational AI adapter (free tier subject to Groq's rate limits). The default Groq configuration is `AI_PROVIDER=groq`, `AI_BASE_URL=https://api.groq.com/openai/v1`, and `AI_MODEL=openai/gpt-oss-20b`. The server also supports an OpenAI-compatible provider through `AI_API_KEY`, `AI_PROVIDER=openai`, `AI_BASE_URL`, and `AI_MODEL`. A Groq key beginning with `gsk_` is automatically detected even when stored in the legacy `AI_API_KEY` variable. Without an AI key, the API falls back to a basic intent parser; it does not provide full natural-language reasoning. Never commit API keys. `SERPAPI_KEY` is separately required for live Google Shopping results.
 
 ## Important limitations
 This is a working MVP/demo, not a production commerce or regulated financial product.
@@ -53,7 +53,7 @@ This is a working MVP/demo, not a production commerce or regulated financial pro
 - `POST /api/agent/chat`
 - `GET /api/products`
 - `POST /api/products/search`
-- `POST /api/styling/looks`
+- `POST /api/styling/looks` — generates one personalised outfit concept using fal.ai when `FAL_KEY` is configured; a personal reference photo is optional and requires explicit consent.
 - `POST /api/cart`
 - `GET /api/cart`
 - `POST /api/wishlist`
@@ -74,3 +74,12 @@ Add real authentication/authorization, validated retailer integrations and contr
 The Discover chat calls `POST /api/agent/chat`. When `AI_API_KEY` is configured, the conversational agent uses recent chat history and the collected intent to ask follow-up questions or trigger a product search. Product search uses SerpApi's Google Shopping engine; add `SERPAPI_KEY` to `server/.env` (never commit this file), restart the backend, and search from the Discover chat. Results are normalised from Google Shopping fields and shown with retailer listing links. When a budget is specified, results without a numeric price are excluded and products above budget are filtered out. If SerpApi is not configured or returns an error, the app displays an error rather than substituting demo products.
 
 This is a Google Shopping aggregator integration, not separate official Amazon/Flipkart/Myntra/AJIO partner API integrations. Ratings, review counts, stock, sizes, delivery and offer data may be missing or stale depending on the source result. Verify price and availability on the retailer page before purchase.
+
+
+## Personalised look generation (Feature 1)
+
+The Discover page includes a Look Studio for a natural-language styling brief and optional self-provided preferences. It creates one full-body outfit concept, then lets the user request a targeted refinement or approve the proposal. Product matching against an approved look is the next development step.
+
+Configure `FAL_KEY` in the backend environment (Render) and optionally set `FAL_IMAGE_MODEL`; the default is `fal-ai/nano-banana-2`. Groq remains the conversational and image-understanding provider; it does not generate the outfit image. The current integration requests one 1K image. fal.ai publishes Nano Banana 2 edit pricing at approximately $0.08 per 1K output image; actual billing is subject to provider pricing and account terms.
+
+A personal photo is optional and requires explicit consent before upload to fal.ai. Request-history storage is disabled, and uploaded reference / generated media are configured to expire after one hour. LooksyAI does not persist the photo or generated preview. The preview and approval state are held in browser memory only and are cleared on refresh. The temporary fal.ai CDN links are publicly accessible to anyone who has the URL until expiry. The preview is a visual concept, not a guarantee of fit, measurements or product availability.
