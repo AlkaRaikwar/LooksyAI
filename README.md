@@ -53,7 +53,7 @@ This is a working MVP/demo, not a production commerce or regulated financial pro
 - `POST /api/agent/chat`
 - `GET /api/products`
 - `POST /api/products/search`
-- `POST /api/styling/looks`
+- `POST /api/styling/looks` — generates one personalised outfit concept using fal.ai when `FAL_KEY` is configured; a personal reference photo is optional and requires explicit consent.
 - `POST /api/cart`
 - `GET /api/cart`
 - `POST /api/wishlist`
