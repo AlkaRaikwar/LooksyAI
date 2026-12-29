@@ -111,6 +111,10 @@ function App() {
           message,
           history,
           previousIntent: currentIntent,
+          previousProducts: products.map((product) => ({
+            name: product.name,
+            brand: product.brand,
+          })).slice(0, 10),
           requestedCount: 5,
         }),
       });
