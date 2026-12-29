@@ -28,7 +28,11 @@ test("text-only look generation submits one image and returns the provider resul
   const fetchImpl = async (url, options = {}) => {
     calls.push({ url, options });
     if (url === "https://queue.fal.run/fal-ai/nano-banana-2") {
-      return { ok: true, json: async () => ({ request_id: "request-123" }) };
+      return { ok: true, json: async () => ({
+        request_id: "request-123",
+        status_url: "https://queue.fal.run/fal-ai/nano-banana-2/requests/request-123/status",
+        response_url: "https://queue.fal.run/fal-ai/nano-banana-2/requests/request-123"
+      }) };
     }
     if (url.endsWith("/requests/request-123/status")) {
       return { ok: true, json: async () => ({ status: "COMPLETED" }) };
@@ -81,7 +85,11 @@ test("personal reference photos are uploaded with an expiry and sent to the edit
       return { ok: true, json: async () => ({}) };
     }
     if (url === "https://queue.fal.run/fal-ai/nano-banana-2/edit") {
-      return { ok: true, json: async () => ({ request_id: "request-456" }) };
+      return { ok: true, json: async () => ({
+        request_id: "request-456",
+        status_url: "https://queue.fal.run/fal-ai/nano-banana-2/requests/request-456/status",
+        response_url: "https://queue.fal.run/fal-ai/nano-banana-2/requests/request-456"
+      }) };
     }
     if (url.endsWith("/requests/request-456/status")) {
       return { ok: true, json: async () => ({ status: "COMPLETED" }) };
