@@ -1,0 +1,115 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { generateLookImage } from "./fal.js";
+
+test("image generation requires a configured fal API key", async () => {
+  await assert.rejects(
+    () => generateLookImage({ brief: "A formal evening look", apiKey: "" }),
+    error => error.status === 503 && error.code === "IMAGE_GENERATION_NOT_CONFIGURED"
+  );
+});
+
+test("invalid reference photos are rejected before external requests", async () => {
+  let called = false;
+  await assert.rejects(
+    () => generateLookImage({
+      brief: "A festive look",
+      photoDataUrl: "data:text/plain;base64,aGVsbG8=",
+      apiKey: "test-key",
+      fetchImpl: async () => { called = true; }
+    }),
+    error => error.status === 400 && error.code === "INVALID_REFERENCE_PHOTO"
+  );
+  assert.equal(called, false);
+});
+
+test("text-only look generation submits one image and returns the provider result", async () => {
+  const calls = [];
+  const fetchImpl = async (url, options = {}) => {
+    calls.push({ url, options });
+    if (url === "https://queue.fal.run/fal-ai/nano-banana-2") {
+      return { ok: true, json: async () => ({ request_id: "request-123" }) };
+    }
+    if (url.endsWith("/requests/request-123/status")) {
+      return { ok: true, json: async () => ({ status: "COMPLETED" }) };
+    }
+    if (url.endsWith("/requests/request-123")) {
+      return {
+        ok: true,
+        json: async () => ({
+          images: [{ url: "https://cdn.example/look.png" }],
+          description: "A coordinated formal look."
+        })
+      };
+    }
+    throw new Error("Unexpected URL: " + url);
+  };
+
+  const result = await generateLookImage({
+    brief: "A navy wedding guest outfit under ₹5,000",
+    profile: { fitPreference: "relaxed" },
+    apiKey: "test-key",
+    fetchImpl,
+    pollIntervalMs: 0
+  });
+
+  assert.equal(result.imageUrl, "https://cdn.example/look.png");
+  assert.equal(result.provider, "fal.ai");
+  assert.equal(result.expiresInSeconds, 3600);
+  const submittedBody = JSON.parse(calls[0].options.body);
+  assert.equal(submittedBody.num_images, 1);
+  assert.equal(submittedBody.resolution, "1K");
+  assert.match(submittedBody.prompt, /navy wedding guest outfit/);
+  assert.match(submittedBody.prompt, /fitPreference: relaxed/);
+  assert.equal(calls[0].options.headers["X-Fal-Store-IO"], "0");
+});
+
+test("personal reference photos are uploaded with an expiry and sent to the edit model", async () => {
+  const calls = [];
+  const fetchImpl = async (url, options = {}) => {
+    calls.push({ url, options });
+    if (url.includes("/storage/upload/initiate")) {
+      return {
+        ok: true,
+        json: async () => ({
+          upload_url: "https://upload.example/reference",
+          file_url: "https://cdn.example/reference.jpg"
+        })
+      };
+    }
+    if (url === "https://upload.example/reference") {
+      return { ok: true, json: async () => ({}) };
+    }
+    if (url === "https://queue.fal.run/fal-ai/nano-banana-2/edit") {
+      return { ok: true, json: async () => ({ request_id: "request-456" }) };
+    }
+    if (url.endsWith("/requests/request-456/status")) {
+      return { ok: true, json: async () => ({ status: "COMPLETED" }) };
+    }
+    if (url.endsWith("/requests/request-456")) {
+      return {
+        ok: true,
+        json: async () => ({ images: [{ url: "https://cdn.example/preview.png" }] })
+      };
+    }
+    throw new Error("Unexpected URL: " + url);
+  };
+
+  const result = await generateLookImage({
+    brief: "A minimal black party outfit",
+    photoDataUrl: "data:image/jpeg;base64,aGVsbG8=",
+    apiKey: "test-key",
+    fetchImpl,
+    pollIntervalMs: 0
+  });
+
+  assert.equal(result.imageUrl, "https://cdn.example/preview.png");
+  assert.equal(calls.some(call => call.url.includes("/storage/upload/initiate")), true);
+  const uploadCall = calls.find(call => call.url === "https://upload.example/reference");
+  assert.equal(uploadCall.options.method, "PUT");
+  const submitCall = calls.find(call => call.url === "https://queue.fal.run/fal-ai/nano-banana-2/edit");
+  const body = JSON.parse(submitCall.options.body);
+  assert.deepEqual(body.image_urls, ["https://cdn.example/reference.jpg"]);
+  assert.match(body.prompt, /preserve their natural facial features/);
+  assert.equal(submitCall.options.headers["X-Fal-Store-IO"], "0");
+});
