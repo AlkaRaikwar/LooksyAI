@@ -74,3 +74,12 @@ Add real authentication/authorization, validated retailer integrations and contr
 The Discover chat calls `POST /api/agent/chat`. When `AI_API_KEY` is configured, the conversational agent uses recent chat history and the collected intent to ask follow-up questions or trigger a product search. Product search uses SerpApi's Google Shopping engine; add `SERPAPI_KEY` to `server/.env` (never commit this file), restart the backend, and search from the Discover chat. Results are normalised from Google Shopping fields and shown with retailer listing links. When a budget is specified, results without a numeric price are excluded and products above budget are filtered out. If SerpApi is not configured or returns an error, the app displays an error rather than substituting demo products.
 
 This is a Google Shopping aggregator integration, not separate official Amazon/Flipkart/Myntra/AJIO partner API integrations. Ratings, review counts, stock, sizes, delivery and offer data may be missing or stale depending on the source result. Verify price and availability on the retailer page before purchase.
+
+
+## Personalised look generation (Feature 1)
+
+The Discover page includes a Look Studio for a natural-language styling brief and optional self-provided preferences. It creates one full-body outfit concept, then lets the user request a targeted refinement or approve the proposal. Product matching against an approved look is the next development step.
+
+Configure `FAL_KEY` in the backend environment (Render) and optionally set `FAL_IMAGE_MODEL`; the default is `fal-ai/nano-banana-2`. Groq remains the conversational and image-understanding provider; it does not generate the outfit image. The current integration requests one 1K image. fal.ai publishes Nano Banana 2 edit pricing at approximately $0.08 per 1K output image; actual billing is subject to provider pricing and account terms.
+
+A personal photo is optional and requires explicit consent before upload to fal.ai. Request-history storage is disabled, and uploaded reference / generated media are configured to expire after one hour. LooksyAI does not persist the photo or generated preview. The preview and approval state are held in browser memory only and are cleared on refresh. The preview is a visual concept, not a guarantee of fit, measurements or product availability.
