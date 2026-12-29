@@ -67,9 +67,14 @@ app.use(
 // Context-aware shopping conversation and live product search
 app.post("/api/agent/chat", async (req, res, next) => {
   try {
-    const imageAttachments = Array.isArray(req.body?.imageAttachments)
-      ? req.body.imageAttachments.slice(0, 3)
-      : [];
+    const requestedImages = Array.isArray(req.body?.imageAttachments) ? req.body.imageAttachments : [];
+    if (requestedImages.length > 3) {
+      const error = new Error("You can attach up to 3 images.");
+      error.status = 400;
+      error.code = "TOO_MANY_IMAGES";
+      throw error;
+    }
+    const imageAttachments = requestedImages;
     const allowedImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
     const safeImages = imageAttachments.map((image) => {
       if (!image || !allowedImageTypes.has(image.type) || typeof image.dataUrl !== "string") {
@@ -87,8 +92,14 @@ app.post("/api/agent/chat", async (req, res, next) => {
       }
       return { type: image.type, dataUrl: image.dataUrl };
     });
-    const productUrls = Array.isArray(req.body?.productUrls)
-      ? req.body.productUrls.slice(0, 5).map((value) => {
+    const requestedUrls = Array.isArray(req.body?.productUrls) ? req.body.productUrls : [];
+    if (requestedUrls.length > 5) {
+      const error = new Error("You can add up to 5 product URLs.");
+      error.status = 400;
+      error.code = "TOO_MANY_PRODUCT_URLS";
+      throw error;
+    }
+    const productUrls = requestedUrls.map((value) => {
           try {
             const url = new URL(String(value));
             if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error();
@@ -99,8 +110,7 @@ app.post("/api/agent/chat", async (req, res, next) => {
             error.code = "INVALID_PRODUCT_URL";
             throw error;
           }
-        })
-      : [];
+        });
     const message = String(req.body?.message || "").trim() ||
       "Please review my attached fashion reference and product link.";
     const conversation = await runShoppingConversation({
