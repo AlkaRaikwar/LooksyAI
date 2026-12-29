@@ -13,6 +13,9 @@ import {
   Bell,
   Star,
   Send,
+  ImagePlus,
+  Link2,
+  X,
 } from "lucide-react";
 import "./style.css";
 
@@ -46,6 +49,8 @@ function App() {
   const [ledger, setLedger] = useState([]);
   const [rfqs, setRfqs] = useState([]);
   const [query, setQuery] = useState("");
+  const [attachments, setAttachments] = useState([]);
+  const [productUrl, setProductUrl] = useState("");
   const [chat, setChat] = useState([
     {
       role: "assistant",
@@ -91,33 +96,93 @@ function App() {
     setTimeout(() => setNotice(""), 3500);
   };
 
-  async function send() {
-    if (!query.trim() || busy) return;
+  async function handleImageSelection(event) {
+    const selected = Array.from(event.target.files || []);
+    event.target.value = "";
+    if (attachments.length + selected.length > 3) {
+      notify("You can attach up to 3 images.");
+      return;
+    }
 
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    const validFiles = selected.filter((file) => {
+      if (!allowedTypes.includes(file.type)) {
+        notify("Only JPG, PNG and WEBP images are supported.");
+        return false;
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        notify("Each image must be 2 MB or smaller.");
+        return false;
+      }
+      return true;
+    });
+
+    const readFile = (file) => new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve({
+        name: file.name,
+        type: file.type,
+        dataUrl: reader.result,
+      });
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+
+    try {
+      const next = await Promise.all(validFiles.map(readFile));
+      setAttachments((current) => [...current, ...next].slice(0, 3));
+    } catch {
+      notify("Could not read the selected image.");
+    }
+  }
+
+  async function send() {
+    if (busy) return;
     const message = query.trim();
+    const urls = productUrl.trim() ? [productUrl.trim()] : [];
+    if (!message && !attachments.length && !urls.length) return;
+
+    if (urls.length) {
+      try {
+        const parsed = new URL(urls[0]);
+        if (!["http:", "https:"].includes(parsed.protocol)) throw new Error();
+      } catch {
+        notify("Please enter a valid http or https product URL.");
+        return;
+      }
+    }
+
+    const prompt = message || "Please review my attached fashion reference and product link.";
     const history = chat.slice(-12).map((item) => ({
       role: item.role,
       content: item.text,
     }));
 
     setQuery("");
-    setChat((current) => [...current, { role: "user", text: message }]);
+    setProductUrl("");
+    setChat((current) => [...current, {
+      role: "user",
+      text: [prompt, attachments.length ? `Attached images: ${attachments.map((item) => item.name).join(", ")}` : "", ...urls].filter(Boolean).join("\n"),
+    }]);
     setBusy(true);
 
     try {
       const result = await api("/agent/chat", {
         method: "POST",
         body: JSON.stringify({
-          message,
+          message: prompt,
           history,
           previousIntent: currentIntent,
           previousProducts: products.map((product) => ({
             name: product.name,
             brand: product.brand,
           })).slice(0, 10),
+          imageAttachments: attachments,
+          productUrls: urls,
           requestedCount: 5,
         }),
       });
+      setAttachments([]);
 
       setCurrentIntent(result.intent || currentIntent);
       setProducts(result.products || []);
@@ -354,26 +419,39 @@ function App() {
                   ))}
                 </div>
 
+                <div className="attachment-preview">
+                  {attachments.map((item, index) => (
+                    <div className="attachment-thumb" key={item.name + index}>
+                      <img src={item.dataUrl} alt={item.name} />
+                      <button type="button" onClick={() => setAttachments((current) => current.filter((_, i) => i !== index))} aria-label="Remove image">
+                        <X size={13} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
                 <div className="promptbox">
                   <input
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
-                    onKeyDown={(event) =>
-                      event.key === "Enter" && send()
-                    }
+                    onKeyDown={(event) => event.key === "Enter" && send()}
                     placeholder="e.g. Wedding guest look under ₹2,000, minimal jewellery..."
                   />
-
                   <button disabled={busy} onClick={send}>
-                    {busy ? (
-                      "Thinking"
-                    ) : (
-                      <>
-                        <Send size={16} />
-                        Send
-                      </>
-                    )}
+                    {busy ? "Thinking" : <><Send size={16} /> Send</>}
                   </button>
+                </div>
+
+                <div className="attachment-tools">
+                  <label className="attach-control">
+                    <ImagePlus size={15} /> Add image
+                    <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={handleImageSelection} />
+                  </label>
+                  <div className="url-control">
+                    <Link2 size={15} />
+                    <input value={productUrl} onChange={(event) => setProductUrl(event.target.value)} onKeyDown={(event) => event.key === "Enter" && send()} placeholder="Paste product URL (https://...)" />
+                  </div>
+                  <small>Up to 3 images · 2 MB each · JPG, PNG, WEBP</small>
                 </div>
 
                 <div className="quickprompts">
