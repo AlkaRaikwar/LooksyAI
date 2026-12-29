@@ -110,7 +110,7 @@ function fallbackConversation({ message, history = [], previousIntent = null, pr
   };
   const hasCoreRequest = Boolean(intent.product || intent.colour || intent.occasion);
   const reply = hasCoreRequest
-    ? "I have the basic shopping details. To provide genuinely personalized styling and multi-turn recommendations, configure the AI provider using AI_API_KEY. I can still run the current live product search from the details captured so far."
+    ? "I have the basic shopping details. To provide personalized styling and multi-turn recommendations, configure a supported AI provider using GROQ_API_KEY or AI_API_KEY. I can still run the current live product search from the details captured so far."
     : "Tell me the item, occasion, preferred style and budget. You can also add details over multiple messages; I will keep the context during this chat.";
   return {
     reply,
