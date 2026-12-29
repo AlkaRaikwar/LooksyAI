@@ -258,7 +258,7 @@ Confirm the actual hosting settings before changing deployment configuration. A 
 - No direct official retailer integrations or guaranteed live inventory.
 - Google Shopping result completeness and attributes depend on the provider response.
 - Chat supports basic image understanding through Groq vision and user-supplied product URL references. Garment segmentation and visual embeddings are not implemented.
-- `/api/styling/looks` is not implemented and returns 501.
+- `/api/styling/looks` generates a one-image personalised outfit concept through fal.ai when `FAL_KEY` is configured. The UI requires explicit consent before sending an optional personal photo. Approval and preview state are client-side only; the endpoint does not persist user photos or generated looks.
 - Designer RFQs are stored as demo requests; there is no live designer network or dispatch.
 - Checkout is sandbox-only; no payment gateway, settlement or verified webhook.
 - Ledger records are informational; no wallet balance, custody, savings or investment product.
