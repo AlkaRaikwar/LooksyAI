@@ -39,6 +39,8 @@ Rules:
 - Never claim that a product exists, is available, or matches until real search results are supplied.
 - Never invent retailers, designers, phone numbers, prices, delivery dates, quotes, reviews, or conversations.
 - If the user asks how to trust products, explain that you will show source links and available evidence, not make unsupported guarantees.
+- When the user attaches an image, inspect visible clothing, colours and style details and use them as a visual reference. Do not infer sensitive personal traits.
+- Treat product URLs as user-provided references; do not claim to have opened or verified them.
 - Preserve prior intent when the latest message adds or corrects a detail.
 - If the user rejects previous recommendations, acknowledge the feedback, preserve all unchanged constraints, and search for meaningfully different options.
 - Populate intent.excludedProductNames with names of previously shown products the user rejects. For broad feedback such as “I don't like these” or “show something different”, exclude all previously shown products.
@@ -130,6 +132,7 @@ export async function runShoppingConversation({
   baseUrl,
   model,
   previousProducts = [],
+  imageAttachments = [],
   fetchImpl = fetch
 }) {
   const cleanMessage = String(message || "").trim();
@@ -141,7 +144,10 @@ export async function runShoppingConversation({
   }
 
   if (!apiKey) {
-    return fallbackConversation({ message: cleanMessage, history, previousIntent, previousProducts });
+    const fallback = fallbackConversation({ message: cleanMessage, history, previousIntent, previousProducts });
+    return imageAttachments.length
+      ? { ...fallback, reply: `${fallback.reply} I received the image, but visual analysis needs a configured Groq API key.` }
+      : fallback;
   }
 
   const configuredProvider = String(process.env.AI_PROVIDER || "").trim().toLowerCase();
@@ -167,6 +173,20 @@ export async function runShoppingConversation({
     .slice(0, 10)
     .map(product => ({ name: product.name.slice(0, 180), brand: String(product.brand || "").slice(0, 80) }));
   const broadRejection = isBroadRejection(cleanMessage);
+  const safeImages = (Array.isArray(imageAttachments) ? imageAttachments : []).slice(0, 3);
+  if (safeImages.length && provider !== "groq") {
+    const error = new Error("Image understanding is currently supported through the Groq provider only.");
+    error.status = 400;
+    error.code = "IMAGE_PROVIDER_UNSUPPORTED";
+    throw error;
+  }
+  const userContent = [
+    { type: "text", text: cleanMessage.slice(0, 4000) },
+    ...safeImages.map(image => ({
+      type: "image_url",
+      image_url: { url: image.dataUrl }
+    }))
+  ];
 
   const messages = [
     { role: "system", content: SYSTEM_PROMPT },
@@ -179,7 +199,7 @@ export async function runShoppingConversation({
       content: `Previously collected shopping intent (preserve unless user changes it): ${JSON.stringify(previousIntent).slice(0, 3000)}`
     }] : []),
     ...safeHistory,
-    { role: "user", content: cleanMessage.slice(0, 4000) }
+    { role: "user", content: safeImages.length ? userContent : cleanMessage.slice(0, 4000) }
   ];
 
   let response;
@@ -191,7 +211,7 @@ export async function runShoppingConversation({
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        model: resolvedModel,
+        model: safeImages.length ? "qwen/qwen3.8-27b" : resolvedModel,
         temperature: 0.35,
         response_format: { type: "json_object" },
         messages

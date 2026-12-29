@@ -7,3 +7,15 @@
 
 /* Compact explanation for ranked product recommendations. */
 .match-reasons { margin: 10px 0 0; padding-left: 17px; color: #777064; font-size: 11px; line-height: 1.55; }
+
+/* Chat attachments */
+.attachment-preview{display:flex;gap:9px;flex-wrap:wrap;margin:10px 0}
+.attachment-thumb{width:58px;height:58px;position:relative;border:1px solid #e5ded3;border-radius:8px;overflow:hidden;background:#f3eee5}
+.attachment-thumb img{width:100%;height:100%;object-fit:cover}
+.attachment-thumb button{position:absolute;right:3px;top:3px;border:0;border-radius:50%;background:#302c25;color:white;width:20px;height:20px;display:grid;place-items:center;cursor:pointer}
+.attachment-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}
+.attach-control{display:inline-flex;align-items:center;gap:6px;font:600 10px 'DM Sans';color:#80613d;cursor:pointer}
+.attach-control input{display:none}
+.url-control{display:flex;align-items:center;gap:7px;flex:1;min-width:220px;border:1px solid #e4ddd2;border-radius:8px;padding:7px 10px;color:#9a805d}
+.url-control input{width:100%;border:0;outline:0;font:11px 'DM Sans';background:transparent;color:#302c25}
+.attachment-tools>small{font-size:9px;color:#9b9488}

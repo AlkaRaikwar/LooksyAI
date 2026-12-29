@@ -161,3 +161,53 @@ test("AI receives previously shown products and broad rejection exclusions", asy
   );
   assert.deepEqual(result.intent.excludedProductNames, ["Black Satin Evening Dress"]);
 });
+
+
+test("Groq image attachments use the vision model and multimodal message format", async () => {
+  let requestBody;
+  const result = await runShoppingConversation({
+    message: "Find a similar dress",
+    imageAttachments: [{
+      type: "image/jpeg",
+      dataUrl: "data:image/jpeg;base64,aGVsbG8="
+    }],
+    apiKey: "gsk_test_key",
+    fetchImpl: async (_url, options) => {
+      requestBody = JSON.parse(options.body);
+      return {
+        ok: true,
+        json: async () => ({
+          choices: [{
+            message: {
+              content: JSON.stringify({
+                reply: "I can use the attached dress as a visual reference.",
+                nextStep: "search_products",
+                question: null,
+                intent: { product: "dress", colour: "black" }
+              })
+            }
+          }]
+        })
+      };
+    }
+  });
+
+  const userMessage = requestBody.messages.at(-1);
+  assert.equal(requestBody.model, "qwen/qwen3.8-27b");
+  assert.equal(Array.isArray(userMessage.content), true);
+  assert.equal(userMessage.content[1].type, "image_url");
+  assert.equal(userMessage.content[1].image_url.url, "data:image/jpeg;base64,aGVsbG8=");
+  assert.equal(result.aiEnabled, true);
+});
+
+test("image attachments are rejected for non-Groq providers", async () => {
+  await assert.rejects(
+    () => runShoppingConversation({
+      message: "Find something similar",
+      imageAttachments: [{ type: "image/png", dataUrl: "data:image/png;base64,aGVsbG8=" }],
+      apiKey: "openai-test-key",
+      fetchImpl: async () => { throw new Error("Should not call provider"); }
+    }),
+    error => error.status === 400 && error.code === "IMAGE_PROVIDER_UNSUPPORTED"
+  );
+});

@@ -159,6 +159,10 @@ All routes are mounted by the Express server.
 
 The client and server must be updated together when API payloads or response contracts change.
 
+### Chat attachments
+
+`POST /api/agent/chat` accepts up to three JPG, PNG or WEBP image attachments (maximum 2 MB each) and up to five HTTP(S) product URLs. The client shows image previews and supports removing selected images. When images are present, the Groq provider uses the vision-capable `qwen/qwen3.8-27b` model; the regular configured chat model remains in use for text-only turns. Product URLs are passed as user-provided references only; the server does not fetch them. Image analysis currently requires the Groq provider.
+
 ## 7. Main request flows
 
 ### Conversational shopping
@@ -252,7 +256,7 @@ Confirm the actual hosting settings before changing deployment configuration. A 
 - No production authentication, authorization or user-specific data isolation.
 - No direct official retailer integrations or guaranteed live inventory.
 - Google Shopping result completeness and attributes depend on the provider response.
-- No advanced image understanding, garment segmentation or visual embeddings.
+- Chat supports basic image understanding through Groq vision and user-supplied product URL references. Garment segmentation and visual embeddings are not implemented.
 - `/api/styling/looks` is not implemented and returns 501.
 - Designer RFQs are stored as demo requests; there is no live designer network or dispatch.
 - Checkout is sandbox-only; no payment gateway, settlement or verified webhook.
