@@ -161,7 +161,7 @@ The client and server must be updated together when API payloads or response con
 
 ### Chat attachments
 
-`POST /api/agent/chat` accepts up to three JPG, PNG or WEBP image attachments (maximum 2 MB each) and up to five HTTP(S) product URLs. The client shows image previews and supports removing selected images. When images are present, the Groq provider uses the vision-capable `qwen/qwen3.8-27b` model; the regular configured chat model remains in use for text-only turns. Product URLs are passed as user-provided references only; the server does not fetch them. Image analysis currently requires the Groq provider.
+`POST /api/agent/chat` accepts up to three JPG, PNG or WEBP image attachments (maximum 2 MB each) and up to five HTTP(S) product URLs. The client shows image previews and supports removing selected images and renders sent images inline inside the corresponding user chat bubble. When images are present, the Groq provider uses the vision-capable `qwen/qwen3.8-27b` model; the regular configured chat model remains in use for text-only turns. Product URLs are passed as user-provided references only; the server does not fetch them. Image analysis currently requires the Groq provider.
 
 ## 7. Main request flows
 

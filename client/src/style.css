@@ -24,3 +24,44 @@
 .bubble .bubble-text{white-space:pre-wrap;overflow-wrap:anywhere}
 .bubble-images{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
 .bubble-images img{display:block;width:min(100%,220px);max-height:260px;object-fit:cover;border-radius:10px;border:1px solid rgba(120,100,75,.16)}
+
+/* Keep sent image attachments visible as part of the user's chat message. */
+.chatbox .bubble {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.chatbox .bubble.user {
+  align-items: flex-end;
+}
+
+.chatbox .bubble .bubble-text {
+  width: 100%;
+}
+
+.chatbox .bubble-images {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.chatbox .bubble.user .bubble-images {
+  justify-content: flex-end;
+}
+
+.chatbox .bubble-images img {
+  width: auto;
+  max-width: min(100%, 220px);
+  height: auto;
+  max-height: 260px;
+  flex: 0 1 auto;
+}
+
+@media (max-width: 760px) {
+  .chatbox {
+    max-height: 320px;
+  }
+
+  .chatbox .bubble-images img {
+    max-width: min(100%, 190px);
+  }
+}
