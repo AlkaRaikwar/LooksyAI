@@ -96,3 +96,68 @@ test("Groq key automatically selects the Groq endpoint and free-tier model", asy
   assert.equal(requestBody.model, "openai/gpt-oss-20b");
   assert.equal(result.aiEnabled, true);
 });
+
+
+test("broad negative feedback excludes previously shown products and preserves shopping intent", async () => {
+  const result = await runShoppingConversation({
+    message: "I don't like these. Show me something different.",
+    previousIntent: {
+      product: "dress",
+      colour: "black",
+      budget: 3000,
+      excludedProductNames: ["Previously rejected dress"]
+    },
+    previousProducts: [
+      { name: "Black Satin Evening Dress" },
+      { name: "Black Formal Midi Dress" }
+    ],
+    apiKey: ""
+  });
+
+  assert.equal(result.intent.product, "dress");
+  assert.equal(result.intent.colour, "black");
+  assert.equal(result.intent.budget, 3000);
+  assert.deepEqual(result.intent.excludedProductNames, [
+    "Previously rejected dress",
+    "Black Satin Evening Dress",
+    "Black Formal Midi Dress"
+  ]);
+});
+
+test("AI receives previously shown products and broad rejection exclusions", async () => {
+  let requestBody;
+  const result = await runShoppingConversation({
+    message: "I don't like these",
+    previousProducts: [{ name: "Black Satin Evening Dress", brand: "Example" }],
+    previousIntent: { product: "dress", budget: 3000 },
+    apiKey: "test-key",
+    fetchImpl: async (_url, options) => {
+      requestBody = JSON.parse(options.body);
+      return {
+        ok: true,
+        json: async () => ({
+          choices: [{
+            message: {
+              content: JSON.stringify({
+                reply: "Understood. I will find different options.",
+                nextStep: "search_products",
+                question: null,
+                intent: {
+                  product: "dress",
+                  budget: 3000,
+                  excludedProductNames: []
+                }
+              })
+            }
+          }]
+        })
+      };
+    }
+  });
+
+  assert.equal(
+    requestBody.messages.some(item => item.content.includes("Black Satin Evening Dress")),
+    true
+  );
+  assert.deepEqual(result.intent.excludedProductNames, ["Black Satin Evening Dress"]);
+});

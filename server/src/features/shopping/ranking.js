@@ -76,8 +76,16 @@ function scoreProduct(product, intent) {
 }
 
 export function rankProducts(products, intent, limit = 5) {
+  const excludedNames = (Array.isArray(intent.excludedProductNames) ? intent.excludedProductNames : [])
+    .map(name => String(name).trim().toLowerCase())
+    .filter(Boolean);
+
   return products
     .filter(product => product?.link && product?.name)
+
+    .filter(product => !excludedNames.some(name =>
+      product.name.toLowerCase().includes(name) || name.includes(product.name.toLowerCase())
+    ))
 
     .filter(product =>
       !intent.budget ||

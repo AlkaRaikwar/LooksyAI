@@ -71,6 +71,7 @@ app.post("/api/agent/chat", async (req, res, next) => {
       message: req.body?.message,
       history: req.body?.history,
       previousIntent: req.body?.previousIntent,
+      previousProducts: req.body?.previousProducts,
       apiKey: process.env.GROQ_API_KEY || process.env.AI_API_KEY,
       baseUrl: process.env.AI_BASE_URL,
       model: process.env.AI_MODEL
