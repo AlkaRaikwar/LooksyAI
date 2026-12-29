@@ -5,7 +5,7 @@ A runnable MERN-style AI shopping-agent prototype with:
 - Node.js + Express API (ES modules)
 - MongoDB persistence when `MONGO_URI` is configured; in-memory demo mode otherwise
 - Multi-turn conversational shopping agent with structured intent, context history and live Google Shopping search
-- Complete-look recommendations, budget allocation, cart, wishlist
+- Personalised outfit concept generation (fal.ai, optional key), cart and wishlist
 - Designer RFQ workflow
 - Sandbox checkout, order creation and auditable demo ledger
 - Wishlist monitoring demo endpoint
@@ -36,7 +36,7 @@ The server defaults to `http://localhost:5000`. The client proxies `/api` to it.
 ## Environment
 See `server/.env.example`. `MONGO_URI` is optional. Without it, the app runs with in-memory demo data (data resets when server restarts).
 
-`GROQ_API_KEY` enables the Groq conversational AI adapter (free tier subject to Groq's rate limits). The default Groq configuration is `AI_PROVIDER=groq`, `AI_BASE_URL=https://api.groq.com/openai/v1`, and `AI_MODEL=openai/gpt-oss-20b`. The server also supports an OpenAI-compatible provider through `AI_API_KEY`, `AI_PROVIDER=openai`, `AI_BASE_URL`, and `AI_MODEL`. A Groq key beginning with `gsk_` is automatically detected even when stored in the legacy `AI_API_KEY` variable. Without an AI key, the API falls back to a basic intent parser; it does not provide full natural-language reasoning. Never commit API keys. `SERPAPI_KEY` is separately required for live Google Shopping results.
+`FAL_KEY` enables fal.ai image generation for the Look Studio; it is a separate paid provider from Groq. `FAL_IMAGE_MODEL` is optional. `GROQ_API_KEY` enables the Groq conversational AI adapter (free tier subject to Groq's rate limits). The default Groq configuration is `AI_PROVIDER=groq`, `AI_BASE_URL=https://api.groq.com/openai/v1`, and `AI_MODEL=openai/gpt-oss-20b`. The server also supports an OpenAI-compatible provider through `AI_API_KEY`, `AI_PROVIDER=openai`, `AI_BASE_URL`, and `AI_MODEL`. A Groq key beginning with `gsk_` is automatically detected even when stored in the legacy `AI_API_KEY` variable. Without an AI key, the API falls back to a basic intent parser; it does not provide full natural-language reasoning. Never commit API keys. `SERPAPI_KEY` is separately required for live Google Shopping results.
 
 ## Important limitations
 This is a working MVP/demo, not a production commerce or regulated financial product.
