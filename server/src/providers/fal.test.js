@@ -41,7 +41,7 @@ test("text-only look generation submits one image and returns the provider resul
       return {
         ok: true,
         json: async () => ({
-          images: [{ url: "https://cdn.example/look.png" }],
+          images: [{ url: "https://v3b.fal.media/files/b/test/look.png" }],
           description: "A coordinated formal look."
         })
       };
@@ -57,7 +57,7 @@ test("text-only look generation submits one image and returns the provider resul
     pollIntervalMs: 0
   });
 
-  assert.equal(result.imageUrl, "https://cdn.example/look.png");
+  assert.equal(result.imageUrl, "https://v3b.fal.media/files/b/test/look.png");
   assert.equal(result.provider, "fal.ai");
   assert.equal(result.expiresInSeconds, 3600);
   const submittedBody = JSON.parse(calls[0].options.body);
@@ -76,12 +76,12 @@ test("personal reference photos are uploaded with an expiry and sent to the edit
       return {
         ok: true,
         json: async () => ({
-          upload_url: "https://upload.example/reference",
-          file_url: "https://cdn.example/reference.jpg"
+          upload_url: "https://storage.googleapis.com/test-upload/reference",
+          file_url: "https://v3b.fal.media/files/b/test/reference.jpg"
         })
       };
     }
-    if (url === "https://upload.example/reference") {
+    if (url === "https://storage.googleapis.com/test-upload/reference") {
       return { ok: true, json: async () => ({}) };
     }
     if (url === "https://queue.fal.run/fal-ai/nano-banana-2/edit") {
@@ -97,7 +97,7 @@ test("personal reference photos are uploaded with an expiry and sent to the edit
     if (url.endsWith("/requests/request-456")) {
       return {
         ok: true,
-        json: async () => ({ images: [{ url: "https://cdn.example/preview.png" }] })
+        json: async () => ({ images: [{ url: "https://v3b.fal.media/files/b/test/preview.png" }] })
       };
     }
     throw new Error("Unexpected URL: " + url);
@@ -111,13 +111,13 @@ test("personal reference photos are uploaded with an expiry and sent to the edit
     pollIntervalMs: 0
   });
 
-  assert.equal(result.imageUrl, "https://cdn.example/preview.png");
+  assert.equal(result.imageUrl, "https://v3b.fal.media/files/b/test/preview.png");
   assert.equal(calls.some(call => call.url.includes("/storage/upload/initiate")), true);
-  const uploadCall = calls.find(call => call.url === "https://upload.example/reference");
+  const uploadCall = calls.find(call => call.url === "https://storage.googleapis.com/test-upload/reference");
   assert.equal(uploadCall.options.method, "PUT");
   const submitCall = calls.find(call => call.url === "https://queue.fal.run/fal-ai/nano-banana-2/edit");
   const body = JSON.parse(submitCall.options.body);
-  assert.deepEqual(body.image_urls, ["https://cdn.example/reference.jpg"]);
+  assert.deepEqual(body.image_urls, ["https://v3b.fal.media/files/b/test/reference.jpg"]);
   assert.match(body.prompt, /preserve their natural facial features/);
   assert.equal(submitCall.options.headers["X-Fal-Store-IO"], "0");
 });
@@ -137,7 +137,7 @@ test("completed fal requests with a provider error are treated as failed", async
       return { ok: true, json: async () => ({ status: "COMPLETED", error: "Model rejected the prompt." }) };
     }
     resultFetched = true;
-    return { ok: true, json: async () => ({ images: [{ url: "https://cdn.example/should-not-exist.png" }] }) };
+    return { ok: true, json: async () => ({ images: [{ url: "https://v3b.fal.media/files/b/test/should-not-exist.png" }] }) };
   };
 
   await assert.rejects(
