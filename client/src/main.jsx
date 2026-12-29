@@ -57,8 +57,17 @@ function App() {
       text: "Hi! I’m your personal shopping agent. Tell me the occasion, style and budget — I’ll help build your look.",
     },
   ]);
-  const [budget, setBudget] = useState(2000);
-  const [look, setLook] = useState(null);
+  const [stylingBrief, setStylingBrief] = useState("");
+  const [stylingPhoto, setStylingPhoto] = useState(null);
+  const [stylingPhotoConsent, setStylingPhotoConsent] = useState(false);
+  const [stylingProfile, setStylingProfile] = useState({
+    occasion: "", aesthetic: "", colour: "", budget: "",
+    desiredImpression: "", fitPreference: "", size: "", height: "", fitNotes: ""
+  });
+  const [stylingBusy, setStylingBusy] = useState(false);
+  const [stylingLook, setStylingLook] = useState(null);
+  const [stylingRefinement, setStylingRefinement] = useState("");
+  const [stylingApproved, setStylingApproved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [searchInfo, setSearchInfo] = useState(null);
@@ -134,6 +143,75 @@ function App() {
     } catch {
       notify("Could not read the selected image.");
     }
+  }
+
+  async function handleStylingPhotoSelection(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      notify("Use a JPG, PNG or WEBP personal reference photo.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      notify("Your reference photo must be 2 MB or smaller.");
+      return;
+    }
+
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      setStylingPhoto({ name: file.name, type: file.type, dataUrl });
+      setStylingPhotoConsent(false);
+      setStylingLook(null);
+      setStylingApproved(false);
+    } catch {
+      notify("Could not read the selected reference photo.");
+    }
+  }
+
+  async function generateStylingLook(refinement = "") {
+    if (stylingBusy) return;
+    if (!stylingBrief.trim()) {
+      notify("First describe the outfit and occasion you want.");
+      return;
+    }
+    if (stylingPhoto && !stylingPhotoConsent) {
+      notify("Please review and accept the photo-sharing consent before generating.");
+      return;
+    }
+
+    setStylingBusy(true);
+    setStylingApproved(false);
+    try {
+      const result = await api("/styling/looks", {
+        method: "POST",
+        body: JSON.stringify({
+          brief: stylingBrief.trim(),
+          profile: stylingProfile,
+          photo: stylingPhoto?.dataUrl || null,
+          photoConsent: stylingPhoto ? stylingPhotoConsent : false,
+          refinement
+        })
+      });
+      setStylingLook(result);
+      setStylingRefinement("");
+      notify("Your look preview is ready. Review it before approving.");
+    } catch (error) {
+      notify(error.message);
+    } finally {
+      setStylingBusy(false);
+    }
+  }
+
+  function approveStylingLook() {
+    if (!stylingLook || stylingBusy) return;
+    setStylingApproved(true);
+    notify("Look approved. Product matching is the next development step.");
   }
 
   async function send() {
@@ -230,22 +308,6 @@ function App() {
 
       await refresh();
       notify("Saved to wishlist");
-    } catch (error) {
-      notify(error.message);
-    }
-  }
-
-  async function makeLook() {
-    try {
-      const data = await api("/styling/looks", {
-        method: "POST",
-        body: JSON.stringify({
-          budget,
-          occasion: "wedding",
-        }),
-      });
-
-      setLook(data);
     } catch (error) {
       notify(error.message);
     }
@@ -485,58 +547,180 @@ function App() {
                 </div>
               </section>
 
-              <section className="budget-row">
-                <div>
-                  <div className="eyebrow">SMART BUDGET PLANNER</div>
-                  <h2>Make every rupee count.</h2>
-                  <p>
-                    Set a budget and explore a coordinated look.
-                  </p>
+              <section className="styling-studio">
+                <div className="section-head">
+                  <div>
+                    <div className="eyebrow">PERSONALISED LOOK GENERATOR</div>
+                    <h2>Let's create your complete look.</h2>
+                    <p className="styling-intro">Describe the occasion and the impression you want to make. Add a personal photo if you want the concept styled around your appearance.</p>
+                  </div>
+                  <span className="live-dot">ONE STRONG PROPOSAL</span>
                 </div>
 
-                <div className="budget-control">
-                  <label>Your budget</label>
-
-                  <div className="budget-input">
-                    <span>₹</span>
-
-                    <input
-                      type="number"
-                      value={budget}
-                      onChange={(event) =>
-                        setBudget(Number(event.target.value))
-                      }
+                <div className="styling-layout">
+                  <div className="styling-form">
+                    <label className="styling-label">Your styling brief *</label>
+                    <textarea
+                      className="styling-brief"
+                      value={stylingBrief}
+                      onChange={(event) => {
+                        setStylingBrief(event.target.value);
+                        setStylingLook(null);
+                        setStylingApproved(false);
+                      }}
+                      placeholder="e.g. I need a classy wedding guest look for an evening function. I prefer understated luxury, jewel tones and a modern silhouette. Keep the complete look under ₹5,000."
+                      maxLength={2000}
+                      rows={4}
                     />
 
-                    <button onClick={makeLook}>
-                      Build my look <ArrowUpRight size={16} />
+                    <div className="styling-fields">
+                      <div className="styling-field">
+                        <label>Occasion</label>
+                        <input value={stylingProfile.occasion} onChange={(event) => {
+                          setStylingProfile(current => ({ ...current, occasion: event.target.value }));
+                          setStylingLook(null);
+                          setStylingApproved(false);
+                        }} placeholder="Wedding, office, party..." />
+                      </div>
+                      <div className="styling-field">
+                        <label>Aesthetic / style</label>
+                        <input value={stylingProfile.aesthetic} onChange={(event) => {
+                          setStylingProfile(current => ({ ...current, aesthetic: event.target.value }));
+                          setStylingLook(null);
+                          setStylingApproved(false);
+                        }} placeholder="Minimal, classic, streetwear..." />
+                      </div>
+                      <div className="styling-field">
+                        <label>Preferred colour</label>
+                        <input value={stylingProfile.colour} onChange={(event) => {
+                          setStylingProfile(current => ({ ...current, colour: event.target.value }));
+                          setStylingLook(null);
+                          setStylingApproved(false);
+                        }} placeholder="Navy, ivory, black..." />
+                      </div>
+                      <div className="styling-field">
+                        <label>Total budget (₹)</label>
+                        <input value={stylingProfile.budget} onChange={(event) => {
+                          setStylingProfile(current => ({ ...current, budget: event.target.value }));
+                          setStylingLook(null);
+                          setStylingApproved(false);
+                        }} placeholder="e.g. 5000" inputMode="numeric" />
+                      </div>
+                      <div className="styling-field">
+                        <label>Desired impression</label>
+                        <input value={stylingProfile.desiredImpression} onChange={(event) => {
+                          setStylingProfile(current => ({ ...current, desiredImpression: event.target.value }));
+                          setStylingLook(null);
+                          setStylingApproved(false);
+                        }} placeholder="Elegant, confident, relaxed..." />
+                      </div>
+                      <div className="styling-field">
+                        <label>Fit preference</label>
+                        <input value={stylingProfile.fitPreference} onChange={(event) => {
+                          setStylingProfile(current => ({ ...current, fitPreference: event.target.value }));
+                          setStylingLook(null);
+                          setStylingApproved(false);
+                        }} placeholder="Relaxed, regular, tailored..." />
+                      </div>
+                      <div className="styling-field">
+                        <label>Usual clothing size (optional)</label>
+                        <input value={stylingProfile.size} onChange={(event) => {
+                          setStylingProfile(current => ({ ...current, size: event.target.value }));
+                          setStylingLook(null);
+                          setStylingApproved(false);
+                        }} placeholder="Your preferred size" />
+                      </div>
+                      <div className="styling-field">
+                        <label>Height (optional)</label>
+                        <input value={stylingProfile.height} onChange={(event) => {
+                          setStylingProfile(current => ({ ...current, height: event.target.value }));
+                          setStylingLook(null);
+                          setStylingApproved(false);
+                        }} placeholder="e.g. 5 ft 6 in" />
+                      </div>
+                    </div>
+
+                    <div className="styling-field">
+                      <label>Fit / proportion notes (optional, self-described)</label>
+                      <input value={stylingProfile.fitNotes} onChange={(event) => {
+                        setStylingProfile(current => ({ ...current, fitNotes: event.target.value }));
+                        setStylingLook(null);
+                        setStylingApproved(false);
+                      }} placeholder="Anything you want the stylist to account for" />
+                    </div>
+
+                    <div className="styling-photo-box">
+                      <div>
+                        <b>Personal reference photo</b>
+                        <small>Optional · one JPG, PNG or WEBP · max 2 MB</small>
+                      </div>
+                      <label className="styling-upload">
+                        <ImagePlus size={15} /> {stylingPhoto ? "Change photo" : "Upload photo"}
+                        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleStylingPhotoSelection} />
+                      </label>
+                    </div>
+
+                    {stylingPhoto && (
+                      <>
+                        <div className="styling-photo-preview">
+                          <img src={stylingPhoto.dataUrl} alt="Your personal styling reference" />
+                          <div>
+                            <b>{stylingPhoto.name}</b>
+                            <button type="button" className="textbtn" onClick={() => {
+                              setStylingPhoto(null);
+                              setStylingPhotoConsent(false);
+                              setStylingLook(null);
+                              setStylingApproved(false);
+                            }}><X size={13} /> Remove photo</button>
+                          </div>
+                        </div>
+                        <label className="styling-consent">
+                          <input type="checkbox" checked={stylingPhotoConsent} onChange={(event) => setStylingPhotoConsent(event.target.checked)} />
+                          <span>I agree to send this photo to fal.ai to create my styling preview. LooksyAI does not save it; the provider upload and generated preview are configured to expire after one hour.</span>
+                        </label>
+                      </>
+                    )}
+
+                    <button className="primary styling-generate" disabled={stylingBusy || !stylingBrief.trim() || (Boolean(stylingPhoto) && !stylingPhotoConsent)} onClick={() => generateStylingLook()}>
+                      <Sparkles size={16} /> {stylingBusy ? "Creating your look..." : "Generate my look"}
                     </button>
                   </div>
+
+                  <div className="styling-preview">
+                    {stylingLook ? (
+                      <>
+                        <img className="styling-result-image" src={stylingLook.imageUrl} alt="Generated personalised outfit concept" referrerPolicy="no-referrer" />
+                        <div className="styling-result-copy">
+                          <div className="eyebrow">YOUR PROPOSED LOOK</div>
+                          <p>{stylingLook.description || "Review the complete outfit concept above."}</p>
+                          <small>{stylingLook.note} Preview link expires after one hour.</small>
+                        </div>
+                        {!stylingApproved ? (
+                          <div className="styling-review">
+                            <label>Want a change? Tell me exactly what to adjust.</label>
+                            <textarea value={stylingRefinement} onChange={(event) => setStylingRefinement(event.target.value)} rows={2} placeholder="e.g. Keep the outfit, but change the shoes to block heels and make the jewellery minimal." />
+                            <div className="styling-actions">
+                              <button className="secondary" disabled={stylingBusy || !stylingRefinement.trim()} onClick={() => generateStylingLook(stylingRefinement)}>
+                                {stylingBusy ? "Updating..." : "Refine this look"}
+                              </button>
+                              <button className="primary" disabled={stylingBusy} onClick={approveStylingLook}>Approve this look <ArrowUpRight size={15} /></button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="styling-approved"><b>Look approved</b><span>Product matching will use this approved concept in the next development step.</span></div>
+                        )}
+                      </>
+                    ) : (
+                      <div className="styling-placeholder">
+                        <Sparkles size={30} />
+                        <b>Your look preview will appear here</b>
+                        <span>LooksyAI will create one complete outfit concept first. You can approve it or request specific changes.</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
+                <p className="styling-privacy-note">Personal photos are optional. If you upload one, it is sent to fal.ai only after your consent. Request-history storage is disabled for generation requests, and the uploaded reference / generated preview are set to expire after one hour.</p>
               </section>
-
-              {look && (
-                <section className="look-result">
-                  <div>
-                    <div className="eyebrow">YOUR LOOK PLAN</div>
-                    <h2>Curated within ₹{look.budget}</h2>
-                    <p>
-                      Main pick:{" "}
-                      {look.main?.name || "No main product found"}
-                    </p>
-                  </div>
-
-                  <div className="look-stat">
-                    <small>MAIN PRODUCT</small>
-                    <b>₹{look.main?.price || 0}</b>
-                  </div>
-
-                  <div className="look-stat">
-                    <small>REMAINING</small>
-                    <b>₹{look.remaining}</b>
-                  </div>
-                </section>
-              )}
 
               <section className="products-section">
                 <div className="section-head">
