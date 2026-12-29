@@ -79,15 +79,16 @@ function normalizeIntent(intent, message, previousIntent = null) {
       ? source.bodyProfile
       : {},
     constraints: Array.isArray(source.constraints) ? source.constraints.slice(0, 12) : [],
-    excludedProductNames: Array.isArray(source.excludedProductNames)
-      ? source.excludedProductNames.filter(name => typeof name === "string").slice(0, 10)
-      : [],
+    excludedProductNames: [...new Set([
+      ...(Array.isArray(previousIntent?.excludedProductNames) ? previousIntent.excludedProductNames : []),
+      ...(Array.isArray(source.excludedProductNames) ? source.excludedProductNames : [])
+    ].filter(name => typeof name === "string").map(name => name.trim()).filter(Boolean))].slice(0, 10),
     searchQuery: String(source.searchQuery || buildShoppingQuery({ ...fallback, ...source })).slice(0, 300)
   };
 }
 
 function isBroadRejection(message) {
-  return /\\b(?:i\\s+)?(?:don't|dont|do not|didn't|didnt)\\s+like\\s+(?:these|them|the suggestions|the options|any of these)\\b|\\b(?:none of these|not these|show me something different|something else|different options)\\b/i.test(message);
+  return /\b(?:i\s+)?(?:don't|dont|do not|didn't|didnt)\s+like\s+(?:these|them|the suggestions|the options|any of these)\b|\b(?:none of these|not these|show me something different|something else|different options)\b/i.test(message);
 }
 
 function fallbackConversation({ message, history = [], previousIntent = null, previousProducts = [] }) {
