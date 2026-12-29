@@ -121,3 +121,28 @@ test("personal reference photos are uploaded with an expiry and sent to the edit
   assert.match(body.prompt, /preserve their natural facial features/);
   assert.equal(submitCall.options.headers["X-Fal-Store-IO"], "0");
 });
+
+
+test("completed fal requests with a provider error are treated as failed", async () => {
+  let resultFetched = false;
+  const fetchImpl = async (url) => {
+    if (url === "https://queue.fal.run/fal-ai/nano-banana-2") {
+      return { ok: true, json: async () => ({
+        request_id: "request-failed",
+        status_url: "https://queue.fal.run/fal-ai/nano-banana-2/requests/request-failed/status",
+        response_url: "https://queue.fal.run/fal-ai/nano-banana-2/requests/request-failed"
+      }) };
+    }
+    if (url.endsWith("/requests/request-failed/status")) {
+      return { ok: true, json: async () => ({ status: "COMPLETED", error: "Model rejected the prompt." }) };
+    }
+    resultFetched = true;
+    return { ok: true, json: async () => ({ images: [{ url: "https://cdn.example/should-not-exist.png" }] }) };
+  };
+
+  await assert.rejects(
+    () => generateLookImage({ brief: "A formal look", apiKey: "test-key", fetchImpl, pollIntervalMs: 0 }),
+    error => error.code === "IMAGE_PROVIDER_FAILED"
+  );
+  assert.equal(resultFetched, false);
+});
