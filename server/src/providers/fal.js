@@ -121,8 +121,7 @@ async function uploadReferencePhoto({ apiKey, photoDataUrl, fetchImpl }) {
       method: "POST",
       headers: {
         Authorization: "Key " + apiKey,
-        "Content-Type": "application/json",
-        "X-Fal-Object-Lifecycle-Preference": lifecycle
+        "Content-Type": "application/json"
       },
       body: JSON.stringify({
         content_type: photo.contentType,
@@ -146,7 +145,8 @@ async function uploadReferencePhoto({ apiKey, photoDataUrl, fetchImpl }) {
     uploadResponse = await fetchImpl(uploadUrl, {
       method: "PUT",
       headers: {
-        "Content-Type": photo.contentType
+        "Content-Type": photo.contentType,
+        "X-Fal-Object-Lifecycle": lifecycle
       },
       body: photo.buffer,
       redirect: "error",
