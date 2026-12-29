@@ -74,7 +74,7 @@ async function createPlan({ brief, profile, description, imageUrl, budget, apiKe
         model: imageUrl ? "qwen/qwen3.8-27b" : (model || process.env.AI_MODEL || "openai/gpt-oss-20b"),
         temperature: 0.2,
         response_format: { type: "json_object" },
-        messages: [{ role: "system", content: "Return valid JSON only." }, { role: "user", content: imageUrl ? [{ type: "text", text: prompt + "\\nInspect the approved outfit image and use visible garment details to create the component list." }, { type: "image_url", image_url: { url: imageUrl } }] : prompt }]
+        messages: [{ role: "system", content: "Return valid JSON only." }, { role: "user", content: imageUrl ? [{ type: "text", text: prompt + "\nInspect the approved outfit image and use visible garment details to create the component list." }, { type: "image_url", image_url: { url: imageUrl } }] : prompt }]
       }),
       signal: AbortSignal.timeout(25000)
     });
