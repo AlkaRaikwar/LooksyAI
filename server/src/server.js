@@ -51,6 +51,7 @@ app.get("/api/health", (req, res) => {
     conversationalAI: (process.env.GROQ_API_KEY || process.env.AI_API_KEY)
       ? `${process.env.AI_PROVIDER || (process.env.GROQ_API_KEY || String(process.env.AI_API_KEY || "").startsWith("gsk_") ? "groq" : "openai")}-configured`
       : "not-configured",
+    imageGeneration: process.env.FAL_KEY ? "fal-configured" : "not-configured",
     database: process.env.MONGO_URI
       ? "mongo-configured"
       : "memory-demo"
