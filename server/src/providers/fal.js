@@ -61,13 +61,52 @@ function trustedQueueUrl(candidate, fallback) {
   if (!candidate) return fallback;
   try {
     const parsed = new URL(candidate);
-    if (parsed.origin !== FAL_QUEUE_BASE) {
+    const expected = new URL(fallback);
+    if (
+      parsed.origin !== FAL_QUEUE_BASE ||
+      parsed.pathname !== expected.pathname ||
+      parsed.username ||
+      parsed.password ||
+      parsed.search ||
+      parsed.hash
+    ) {
       throw httpError("The image provider returned an invalid queue URL.");
     }
     return parsed.toString();
   } catch (error) {
     if (error.status) throw error;
     throw httpError("The image provider returned an invalid queue URL.");
+  }
+}
+
+function trustedUploadUrl(candidate) {
+  try {
+    const parsed = new URL(candidate);
+    const allowedHosts = ["storage.googleapis.com", "amazonaws.com", "r2.cloudflarestorage.com", "fal.media"];
+    const allowed = allowedHosts.some(host => parsed.hostname === host || parsed.hostname.endsWith("." + host));
+    if (parsed.protocol !== "https:" || !allowed || parsed.username || parsed.password || parsed.port) {
+      throw httpError("The image provider returned an invalid upload URL.");
+    }
+    return parsed.toString();
+  } catch (error) {
+    if (error.status) throw error;
+    throw httpError("The image provider returned an invalid upload URL.");
+  }
+}
+
+function trustedMediaUrl(candidate) {
+  try {
+    const parsed = new URL(candidate);
+    const allowed = parsed.hostname === "storage.googleapis.com" ||
+      parsed.hostname === "fal.media" ||
+      parsed.hostname.endsWith(".fal.media");
+    if (parsed.protocol !== "https:" || !allowed || parsed.username || parsed.password || parsed.port) {
+      throw httpError("The image provider returned an invalid media URL.");
+    }
+    return parsed.toString();
+  } catch (error) {
+    if (error.status) throw error;
+    throw httpError("The image provider returned an invalid media URL.");
   }
 }
 
@@ -99,15 +138,18 @@ async function uploadReferencePhoto({ apiKey, photoDataUrl, fetchImpl }) {
   if (!initiateResponse.ok || !uploadInfo.upload_url || !uploadInfo.file_url) {
     throw httpError("The reference photo could not be uploaded to the image provider.");
   }
+  const uploadUrl = trustedUploadUrl(uploadInfo.upload_url);
+  const fileUrl = trustedMediaUrl(uploadInfo.file_url);
 
   let uploadResponse;
   try {
-    uploadResponse = await fetchImpl(uploadInfo.upload_url, {
+    uploadResponse = await fetchImpl(uploadUrl, {
       method: "PUT",
       headers: {
         "Content-Type": photo.contentType
       },
       body: photo.buffer,
+      redirect: "error",
       signal: AbortSignal.timeout(20000)
     });
   } catch {
@@ -118,7 +160,7 @@ async function uploadReferencePhoto({ apiKey, photoDataUrl, fetchImpl }) {
     throw httpError("The reference photo upload failed. Please try again.");
   }
 
-  return uploadInfo.file_url;
+  return fileUrl;
 }
 
 export async function generateLookImage({
@@ -199,6 +241,7 @@ export async function generateLookImage({
     try {
       statusResponse = await fetchImpl(statusUrl, {
         headers: { Authorization: "Key " + apiKey },
+        redirect: "error",
         signal: AbortSignal.timeout(15000)
       });
     } catch {
@@ -235,6 +278,7 @@ export async function generateLookImage({
         Authorization: "Key " + apiKey,
         "X-Fal-Store-IO": "0"
       },
+      redirect: "error",
       signal: AbortSignal.timeout(20000)
     });
   } catch {
@@ -242,10 +286,11 @@ export async function generateLookImage({
   }
 
   const result = await readJson(resultResponse);
-  const imageUrl = result.images?.[0]?.url;
-  if (!resultResponse.ok || typeof imageUrl !== "string" || !imageUrl.startsWith("https://")) {
+  const rawImageUrl = result.images?.[0]?.url;
+  if (!resultResponse.ok || typeof rawImageUrl !== "string") {
     throw httpError("The image model did not return a usable preview. Please try again.");
   }
+  const imageUrl = trustedMediaUrl(rawImageUrl);
 
   return {
     imageUrl,
