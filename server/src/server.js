@@ -259,6 +259,12 @@ app.post("/api/styling/shop-approved-look", async (req, res, next) => {
       error.code = "INVALID_STYLING_BRIEF";
       throw error;
     }
+    if (req.body?.imageUrl && req.body?.imageConsent !== true) {
+      const error = new Error("Please consent before sharing the generated look image with the AI shopping provider.");
+      error.status = 400;
+      error.code = "LOOK_IMAGE_CONSENT_REQUIRED";
+      throw error;
+    }
     const rawProfile = req.body?.profile && typeof req.body.profile === "object" ? req.body.profile : {};
     const profile = Object.fromEntries(
       ["occasion", "aesthetic", "colour", "budget", "desiredImpression", "fitPreference", "size", "height", "fitNotes"]
@@ -269,6 +275,7 @@ app.post("/api/styling/shop-approved-look", async (req, res, next) => {
       brief,
       profile,
       description: String(req.body?.description || "").slice(0, 600),
+      imageUrl: req.body?.imageConsent === true ? String(req.body?.imageUrl || "") : null,
       budget: req.body?.budget,
       apiKey: process.env.GROQ_API_KEY || process.env.AI_API_KEY,
       baseUrl: process.env.AI_BASE_URL,
