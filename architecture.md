@@ -95,7 +95,9 @@ Persistence:
         |       |-- ranking.js
         |       '-- *.test.js
         |-- providers/
-        |   '-- serpapi.js
+        |   |-- serpapi.js
+        |   |-- fal.js
+        |   '-- fal.test.js
         '-- routes/
             '-- shopping.js
 ```
