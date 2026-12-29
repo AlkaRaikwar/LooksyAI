@@ -70,6 +70,7 @@ function App() {
   const [stylingApproved, setStylingApproved] = useState(false);
   const [shoppingBusy, setShoppingBusy] = useState(false);
   const [outfitShopping, setOutfitShopping] = useState(null);
+  const [shoppingImageConsent, setShoppingImageConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [searchInfo, setSearchInfo] = useState(null);
@@ -220,6 +221,10 @@ function App() {
   async function shopApprovedLook() {
     if (!stylingLook || !stylingApproved || shoppingBusy) return;
     const budget = Number(stylingProfile.budget);
+    if (!shoppingImageConsent) {
+      notify("Please consent to sharing the generated look preview with Groq for visual product matching.");
+      return;
+    }
     if (!Number.isFinite(budget) || budget <= 0) {
       notify("Enter your total outfit budget in INR before searching.");
       return;
@@ -234,6 +239,8 @@ function App() {
           brief: stylingBrief.trim(),
           profile: stylingProfile,
           description: stylingLook.description || "",
+          imageUrl: stylingLook.imageUrl,
+          imageConsent: shoppingImageConsent,
           budget
         })
       });
@@ -747,10 +754,11 @@ function App() {
                                 setStylingProfile(current => ({ ...current, budget: event.target.value }));
                                 setOutfitShopping(null);
                               }} placeholder="e.g. 5000" />
-                              <button className="primary" disabled={shoppingBusy || !stylingProfile.budget} onClick={shopApprovedLook}>
+                              <button className="primary" disabled={shoppingBusy || !stylingProfile.budget || !shoppingImageConsent} onClick={shopApprovedLook}>
                                 {shoppingBusy ? "Finding products..." : "Find products for this look"}
                               </button>
                             </div>
+                            <label className="approved-look-consent"><input type="checkbox" checked={shoppingImageConsent} onChange={(event) => setShoppingImageConsent(event.target.checked)} /> Share this generated outfit preview with Groq so the shopping agent can visually identify the garments, footwear and accessories. This is separate from the earlier fal.ai photo consent.</label>
                             <small>Search uses live Google Shopping listings via SerpApi. Prices and availability can change on retailer sites.</small>
                           </div>
                           {outfitShopping && (
