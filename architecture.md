@@ -157,7 +157,11 @@ All routes are mounted by the Express server.
 | GET | `/api/ledger` | Lists informational demo ledger records |
 | POST | `/api/wishlist/monitor` | Manually triggered demo response; no live retailer polling |
 
-The client and server must be updated together when API payloads or response contracts change.\n\n### Chat attachments\n\n`POST /api/agent/chat` accepts up to three JPG, PNG or WEBP image attachments (maximum 2 MB each) and up to five HTTP(S) product URLs. The client shows image previews and supports removing selected images. When images are present, the Groq provider uses the vision-capable `qwen/qwen3.8-27b` model; the regular configured chat model remains in use for text-only turns. Product URLs are passed as user-provided references only; the server does not fetch them. Image analysis currently requires the Groq provider.
+The client and server must be updated together when API payloads or response contracts change.
+
+### Chat attachments
+
+`POST /api/agent/chat` accepts up to three JPG, PNG or WEBP image attachments (maximum 2 MB each) and up to five HTTP(S) product URLs. The client shows image previews and supports removing selected images. When images are present, the Groq provider uses the vision-capable `qwen/qwen3.8-27b` model; the regular configured chat model remains in use for text-only turns. Product URLs are passed as user-provided references only; the server does not fetch them. Image analysis currently requires the Groq provider.
 
 ## 7. Main request flows
 
