@@ -83,3 +83,10 @@ The Discover page includes a Look Studio for a natural-language styling brief an
 Configure `FAL_KEY` in the backend environment (Render) and optionally set `FAL_IMAGE_MODEL`; the default is `fal-ai/nano-banana-2`. Groq remains the conversational and image-understanding provider; it does not generate the outfit image. The current integration requests one 1K image. fal.ai publishes Nano Banana 2 edit pricing at approximately $0.08 per 1K output image; actual billing is subject to provider pricing and account terms.
 
 A personal photo is optional and requires explicit consent before upload to fal.ai. Request-history storage is disabled, and uploaded reference / generated media are configured to expire after one hour. LooksyAI does not persist the photo or generated preview. The preview and approval state are held in browser memory only and are cleared on refresh. The temporary fal.ai CDN links are publicly accessible to anyone who has the URL until expiry. The preview is a visual concept, not a guarantee of fit, measurements or product availability.
+
+
+## Approved-look shopping agent (Feature 2)
+
+After a user approves a generated Look Studio concept, the user can enter a total outfit budget and request product matching. The backend asks the configured Groq model to inspect the generated look preview (only after a separate, explicit consent checkbox) and break it into up to five shopping components. It then searches each component using SerpApi Google Shopping, filters listings to each allocated budget, and returns retailer listing links, available images, prices and source details. The total outfit budget is treated as a hard limit; missing categories are reported rather than silently substituted. Users must verify current price, stock, size and delivery on the retailer page.
+
+The generated preview URL is sent to Groq only when the user checks the separate visual-matching consent control. The personal reference photo itself is not sent by this feature. This remains an aggregator-based search, not a direct official retailer integration. A custom-designer outreach agent and actual designer contact are not included in this feature.
