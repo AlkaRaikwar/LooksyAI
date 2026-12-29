@@ -130,6 +130,7 @@ export async function runShoppingConversation({
   baseUrl,
   model,
   previousProducts = [],
+  imageAttachments = [],
   fetchImpl = fetch
 }) {
   const cleanMessage = String(message || "").trim();
@@ -167,6 +168,20 @@ export async function runShoppingConversation({
     .slice(0, 10)
     .map(product => ({ name: product.name.slice(0, 180), brand: String(product.brand || "").slice(0, 80) }));
   const broadRejection = isBroadRejection(cleanMessage);
+  const safeImages = (Array.isArray(imageAttachments) ? imageAttachments : []).slice(0, 3);
+  if (safeImages.length && provider !== "groq") {
+    const error = new Error("Image understanding is currently supported through the Groq provider only.");
+    error.status = 400;
+    error.code = "IMAGE_PROVIDER_UNSUPPORTED";
+    throw error;
+  }
+  const userContent = [
+    { type: "text", text: cleanMessage.slice(0, 4000) },
+    ...safeImages.map(image => ({
+      type: "image_url",
+      image_url: { url: image.dataUrl }
+    }))
+  ];
 
   const messages = [
     { role: "system", content: SYSTEM_PROMPT },
@@ -179,7 +194,7 @@ export async function runShoppingConversation({
       content: `Previously collected shopping intent (preserve unless user changes it): ${JSON.stringify(previousIntent).slice(0, 3000)}`
     }] : []),
     ...safeHistory,
-    { role: "user", content: cleanMessage.slice(0, 4000) }
+    { role: "user", content: safeImages.length ? userContent : cleanMessage.slice(0, 4000) }
   ];
 
   let response;
@@ -191,7 +206,7 @@ export async function runShoppingConversation({
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        model: resolvedModel,
+        model: safeImages.length ? "qwen/qwen3.8-27b" : resolvedModel,
         temperature: 0.35,
         response_format: { type: "json_object" },
         messages
