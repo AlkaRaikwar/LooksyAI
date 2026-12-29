@@ -23,7 +23,7 @@ app.use(cors({
   origin: process.env.CLIENT_ORIGIN || "http://localhost:5173"
 }));
 
-app.use(express.json({ limit: "8mb" }));
+app.use(express.json({ limit: "10mb" }));
 app.use(morgan("dev"));
 
 const money = value => Math.max(0, Number(value) || 0);
@@ -67,8 +67,47 @@ app.use(
 // Context-aware shopping conversation and live product search
 app.post("/api/agent/chat", async (req, res, next) => {
   try {
+    const imageAttachments = Array.isArray(req.body?.imageAttachments)
+      ? req.body.imageAttachments.slice(0, 3)
+      : [];
+    const allowedImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+    const safeImages = imageAttachments.map((image) => {
+      if (!image || !allowedImageTypes.has(image.type) || typeof image.dataUrl !== "string") {
+        const error = new Error("Only JPG, PNG and WEBP image attachments are supported.");
+        error.status = 400;
+        error.code = "INVALID_IMAGE_ATTACHMENT";
+        throw error;
+      }
+      const match = image.dataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+      if (!match || match[1] !== image.type || Math.floor(match[2].length * 0.75) > 2 * 1024 * 1024) {
+        const error = new Error("Each image must be a valid image up to 2 MB.");
+        error.status = 400;
+        error.code = "INVALID_IMAGE_ATTACHMENT";
+        throw error;
+      }
+      return { type: image.type, dataUrl: image.dataUrl };
+    });
+    const productUrls = Array.isArray(req.body?.productUrls)
+      ? req.body.productUrls.slice(0, 5).map((value) => {
+          try {
+            const url = new URL(String(value));
+            if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error();
+            return url.toString().slice(0, 2000);
+          } catch {
+            const error = new Error("Please provide valid http or https product URLs.");
+            error.status = 400;
+            error.code = "INVALID_PRODUCT_URL";
+            throw error;
+          }
+        })
+      : [];
+    const message = String(req.body?.message || "").trim() ||
+      "Please review my attached fashion reference and product link.";
     const conversation = await runShoppingConversation({
-      message: req.body?.message,
+      message: productUrls.length
+        ? `${message}\nProduct reference URLs (links only; do not claim to have opened them):\n${productUrls.join("\n")}`
+        : message,
+      imageAttachments: safeImages,
       history: req.body?.history,
       previousIntent: req.body?.previousIntent,
       previousProducts: req.body?.previousProducts,
