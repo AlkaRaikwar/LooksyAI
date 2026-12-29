@@ -26,6 +26,8 @@ Node.js ES Modules + Express (server)
   |
   |-- /api/products/* -> shopping.js -> SerpApi -> normalize/rank
   |
+  |-- /api/styling/looks -> providers/fal.js -> fal.ai Nano Banana 2
+  |
   |-- cart / wishlist / RFQ / checkout / orders / ledger
   |     '-- store.js
   |
@@ -131,6 +133,10 @@ Ranks and filters normalized listings using the structured shopping intent, incl
 
 Encapsulates the SerpApi HTTP request, India locale, timeout handling and provider error mapping. Keep external provider-specific code inside this boundary.
 
+### `server/src/providers/fal.js`
+
+Encapsulates fal.ai CDN reference-photo upload, Nano Banana 2 queue submission/status/result handling, image URL validation and provider error mapping. It requests one 1K image and disables request-history payload storage. Keep the FAL key on the backend only.
+
 ### `server/src/routes/shopping.js`
 
 Creates the `/api/products` router, including intent parsing and Google Shopping search.
@@ -203,6 +209,8 @@ Backend variables are listed in `server/.env.example`. Important names:
 | `AI_PROVIDER` | Provider selection |
 | `AI_BASE_URL` | OpenAI-compatible API base URL |
 | `AI_MODEL` | Chat model name |
+| `FAL_KEY` | fal.ai image-generation API credential (server only) |
+| `FAL_IMAGE_MODEL` | Optional fal.ai image model override; defaults to `fal-ai/nano-banana-2` |
 
 The frontend may use `VITE_API_BASE_URL` to target the deployed backend. Only expose non-secret variables prefixed with `VITE_` to browser code.
 
