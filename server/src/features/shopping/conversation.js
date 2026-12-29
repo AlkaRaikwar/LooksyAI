@@ -27,6 +27,7 @@ Return ONLY valid JSON with this exact shape:
     "size": null,
     "bodyProfile": {},
     "constraints": [],
+    "excludedProductNames": [],
     "searchQuery": ""
   }
 }
@@ -39,6 +40,8 @@ Rules:
 - Never invent retailers, designers, phone numbers, prices, delivery dates, quotes, reviews, or conversations.
 - If the user asks how to trust products, explain that you will show source links and available evidence, not make unsupported guarantees.
 - Preserve prior intent when the latest message adds or corrects a detail.
+- If the user rejects previous recommendations, acknowledge the feedback, preserve all unchanged constraints, and search for meaningfully different options.
+- Populate intent.excludedProductNames with names of previously shown products the user rejects. For broad feedback such as “I don't like these” or “show something different”, exclude all previously shown products.
 - Use natural, warm, concise language. Avoid robotic summaries such as "I understood: dress black India".
 `;
 
@@ -76,11 +79,18 @@ function normalizeIntent(intent, message, previousIntent = null) {
       ? source.bodyProfile
       : {},
     constraints: Array.isArray(source.constraints) ? source.constraints.slice(0, 12) : [],
-    searchQuery: String(source.searchQuery || buildShoppingQuery(fallback)).slice(0, 300)
+    excludedProductNames: Array.isArray(source.excludedProductNames)
+      ? source.excludedProductNames.filter(name => typeof name === "string").slice(0, 10)
+      : [],
+    searchQuery: String(source.searchQuery || buildShoppingQuery({ ...fallback, ...source })).slice(0, 300)
   };
 }
 
-function fallbackConversation({ message, history = [], previousIntent = null }) {
+function isBroadRejection(message) {
+  return /\\b(?:i\\s+)?(?:don't|dont|do not|didn't|didnt)\\s+like\\s+(?:these|them|the suggestions|the options|any of these)\\b|\\b(?:none of these|not these|show me something different|something else|different options)\\b/i.test(message);
+}
+
+function fallbackConversation({ message, history = [], previousIntent = null, previousProducts = [] }) {
   const parsed = parseShoppingIntent(message);
   const prior = previousIntent && typeof previousIntent === "object" ? previousIntent : {};
   const intent = {
@@ -92,6 +102,9 @@ function fallbackConversation({ message, history = [], previousIntent = null }) 
     budget: parsed.budget ?? prior.budget ?? null,
     styleGoals: prior.styleGoals || [],
     constraints: prior.constraints || [],
+    excludedProductNames: isBroadRejection(message)
+      ? previousProducts.map(product => product.name).filter(Boolean).slice(0, 10)
+      : (prior.excludedProductNames || []),
     searchQuery: ""
   };
   const hasCoreRequest = Boolean(intent.product || intent.colour || intent.occasion);
@@ -115,6 +128,7 @@ export async function runShoppingConversation({
   apiKey = process.env.GROQ_API_KEY || process.env.AI_API_KEY,
   baseUrl,
   model,
+  previousProducts = [],
   fetchImpl = fetch
 }) {
   const cleanMessage = String(message || "").trim();
@@ -126,7 +140,7 @@ export async function runShoppingConversation({
   }
 
   if (!apiKey) {
-    return fallbackConversation({ message: cleanMessage, history, previousIntent });
+    return fallbackConversation({ message: cleanMessage, history, previousIntent, previousProducts });
   }
 
   const configuredProvider = String(process.env.AI_PROVIDER || "").trim().toLowerCase();
@@ -147,8 +161,18 @@ export async function runShoppingConversation({
     .slice(-MAX_HISTORY_MESSAGES)
     .map(item => ({ role: item.role, content: item.content.slice(0, 2000) }));
 
+  const safePreviousProducts = (Array.isArray(previousProducts) ? previousProducts : [])
+    .filter(product => product && typeof product.name === "string")
+    .slice(0, 10)
+    .map(product => ({ name: product.name.slice(0, 180), brand: String(product.brand || "").slice(0, 80) }));
+  const broadRejection = isBroadRejection(cleanMessage);
+
   const messages = [
     { role: "system", content: SYSTEM_PROMPT },
+    ...(safePreviousProducts.length ? [{
+      role: "system",
+      content: `Previously shown products (use this context when the user gives feedback; do not repeat rejected items): ${JSON.stringify(safePreviousProducts)}`
+    }] : []),
     ...(previousIntent ? [{
       role: "system",
       content: `Previously collected shopping intent (preserve unless user changes it): ${JSON.stringify(previousIntent).slice(0, 3000)}`
@@ -204,7 +228,13 @@ export async function runShoppingConversation({
     reply: result.reply.slice(0, 1200),
     nextStep,
     question: typeof result.question === "string" ? result.question.slice(0, 400) : null,
-    intent: normalizeIntent(result.intent, cleanMessage, previousIntent),
+    intent: normalizeIntent({
+      ...result.intent,
+      excludedProductNames: [
+        ...(Array.isArray(result.intent.excludedProductNames) ? result.intent.excludedProductNames : []),
+        ...(broadRejection ? safePreviousProducts.map(product => product.name) : [])
+      ]
+    }, cleanMessage, previousIntent),
     aiEnabled: true
   };
 }
