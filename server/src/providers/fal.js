@@ -57,6 +57,20 @@ async function readJson(response) {
   return response.json().catch(() => ({}));
 }
 
+function trustedQueueUrl(candidate, fallback) {
+  if (!candidate) return fallback;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.origin !== FAL_QUEUE_BASE) {
+      throw httpError("The image provider returned an invalid queue URL.");
+    }
+    return parsed.toString();
+  } catch (error) {
+    if (error.status) throw error;
+    throw httpError("The image provider returned an invalid queue URL.");
+  }
+}
+
 async function uploadReferencePhoto({ apiKey, photoDataUrl, fetchImpl }) {
   const photo = parseImageDataUrl(photoDataUrl);
   const fileName = "looksy-reference-" + Date.now() + "." + photo.extension;
@@ -91,8 +105,7 @@ async function uploadReferencePhoto({ apiKey, photoDataUrl, fetchImpl }) {
     uploadResponse = await fetchImpl(uploadInfo.upload_url, {
       method: "PUT",
       headers: {
-        "Content-Type": photo.contentType,
-        "X-Fal-Object-Lifecycle-Preference": lifecycle
+        "Content-Type": photo.contentType
       },
       body: photo.buffer,
       signal: AbortSignal.timeout(20000)
@@ -169,17 +182,25 @@ export async function generateLookImage({
     throw httpError("The image generation request could not be started.");
   }
 
+  const appPath = endpoint.split("/").slice(0, 2).join("/");
+  const requestPath = "/requests/" + encodeURIComponent(submitted.request_id);
+  let statusUrl = trustedQueueUrl(
+    submitted.status_url,
+    FAL_QUEUE_BASE + "/" + appPath + requestPath + "/status"
+  );
+  let responseUrl = trustedQueueUrl(
+    submitted.response_url,
+    FAL_QUEUE_BASE + "/" + appPath + requestPath
+  );
+
   let completed = false;
   for (let attempt = 0; attempt < maxPolls; attempt += 1) {
     let statusResponse;
     try {
-      statusResponse = await fetchImpl(
-        FAL_QUEUE_BASE + "/" + endpoint + "/requests/" + encodeURIComponent(submitted.request_id) + "/status",
-        {
-          headers: { Authorization: "Key " + apiKey },
-          signal: AbortSignal.timeout(15000)
-        }
-      );
+      statusResponse = await fetchImpl(statusUrl, {
+        headers: { Authorization: "Key " + apiKey },
+        signal: AbortSignal.timeout(15000)
+      });
     } catch {
       throw httpError("Could not check image generation progress. Please try again.");
     }
@@ -188,12 +209,15 @@ export async function generateLookImage({
     if (!statusResponse.ok) {
       throw httpError("Could not check image generation progress. Please try again.");
     }
+    if (status.error) {
+      throw httpError("The image model could not create this look. Try adjusting the brief.");
+    }
+    if (status.response_url) {
+      responseUrl = trustedQueueUrl(status.response_url, responseUrl);
+    }
     if (status.status === "COMPLETED") {
       completed = true;
       break;
-    }
-    if (status.status === "FAILED" || status.status === "CANCELLED") {
-      throw httpError("The image model could not create this look. Try adjusting the brief.");
     }
     if (attempt < maxPolls - 1) {
       await new Promise(resolve => setTimeout(resolve, pollIntervalMs));
@@ -206,16 +230,13 @@ export async function generateLookImage({
 
   let resultResponse;
   try {
-    resultResponse = await fetchImpl(
-      FAL_QUEUE_BASE + "/" + endpoint + "/requests/" + encodeURIComponent(submitted.request_id),
-      {
-        headers: {
-          Authorization: "Key " + apiKey,
-          "X-Fal-Store-IO": "0"
-        },
-        signal: AbortSignal.timeout(20000)
-      }
-    );
+    resultResponse = await fetchImpl(responseUrl, {
+      headers: {
+        Authorization: "Key " + apiKey,
+        "X-Fal-Store-IO": "0"
+      },
+      signal: AbortSignal.timeout(20000)
+    });
   } catch {
     throw httpError("The generated look could not be retrieved. Please try again.");
   }
