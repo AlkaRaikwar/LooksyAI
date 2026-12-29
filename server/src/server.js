@@ -17,6 +17,7 @@ import { normalizeShoppingProduct } from "./features/shopping/products.js";
 import { rankProducts } from "./features/shopping/ranking.js";
 import { searchGoogleShopping } from "./providers/serpapi.js";
 import { generateLookImage } from "./providers/fal.js";
+import { searchApprovedOutfit } from "./features/shopping/outfit-agent.js";
 
 const app = express();
 
@@ -237,6 +238,44 @@ app.post("/api/styling/looks", async (req, res, next) => {
       brief,
       note: "Concept preview only. It does not guarantee exact fit, measurements, price or product availability."
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Search real products for an explicitly approved generated outfit.
+app.post("/api/styling/shop-approved-look", async (req, res, next) => {
+  try {
+    if (req.body?.approved !== true) {
+      const error = new Error("Approve the proposed look before starting product matching.");
+      error.status = 400;
+      error.code = "LOOK_APPROVAL_REQUIRED";
+      throw error;
+    }
+    const brief = String(req.body?.brief || "").trim();
+    if (!brief || brief.length > 2000) {
+      const error = new Error("The original styling brief is required.");
+      error.status = 400;
+      error.code = "INVALID_STYLING_BRIEF";
+      throw error;
+    }
+    const rawProfile = req.body?.profile && typeof req.body.profile === "object" ? req.body.profile : {};
+    const profile = Object.fromEntries(
+      ["occasion", "aesthetic", "colour", "budget", "desiredImpression", "fitPreference", "size", "height", "fitNotes"]
+        .filter(key => typeof rawProfile[key] === "string")
+        .map(key => [key, rawProfile[key].trim().slice(0, 180)])
+    );
+    const result = await searchApprovedOutfit({
+      brief,
+      profile,
+      description: String(req.body?.description || "").slice(0, 600),
+      budget: req.body?.budget,
+      apiKey: process.env.GROQ_API_KEY || process.env.AI_API_KEY,
+      baseUrl: process.env.AI_BASE_URL,
+      model: process.env.AI_MODEL,
+      shoppingApiKey: process.env.SERPAPI_KEY
+    });
+    return res.json(result);
   } catch (error) {
     next(error);
   }
