@@ -153,6 +153,7 @@ function App() {
     }
 
     const prompt = message || "Please review my attached fashion reference and product link.";
+    const sentAttachments = attachments.map((item) => ({ name: item.name, type: item.type, dataUrl: item.dataUrl }));
     const history = chat.slice(-12).map((item) => ({
       role: item.role,
       content: item.text,
@@ -162,7 +163,8 @@ function App() {
     setProductUrl("");
     setChat((current) => [...current, {
       role: "user",
-      text: [prompt, attachments.length ? `Attached images: ${attachments.map((item) => item.name).join(", ")}` : "", ...urls].filter(Boolean).join("\n"),
+      text: [message, ...urls].filter(Boolean).join("\n") || (sentAttachments.length ? "Please review these attached images." : prompt),
+      images: sentAttachments,
     }]);
     setBusy(true);
 
@@ -414,7 +416,18 @@ function App() {
                           <Sparkles size={14} />
                         </span>
                       )}
-                      {message.text}
+                      {message.text && <div className="bubble-text">{message.text}</div>}
+                      {message.images?.length > 0 && (
+                        <div className="bubble-images">
+                          {message.images.map((image, imageIndex) => (
+                            <img
+                              key={image.name + imageIndex}
+                              src={image.dataUrl}
+                              alt={image.name || "Attached fashion reference"}
+                            />
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
