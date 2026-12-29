@@ -48,7 +48,7 @@ function normalizeComponents(value, totalBudget) {
   return withBudgets;
 }
 
-async function createPlan({ brief, profile, description, budget, apiKey, baseUrl, model, fetchImpl }) {
+async function createPlan({ brief, profile, description, imageUrl, budget, apiKey, baseUrl, model, fetchImpl }) {
   if (!apiKey) throw fail("Configure GROQ_API_KEY to analyse an approved look before shopping.", 503, "AI_NOT_CONFIGURED");
   const endpoint = (baseUrl || process.env.AI_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/$/, "");
   const prompt = [
@@ -71,10 +71,10 @@ async function createPlan({ brief, profile, description, budget, apiKey, baseUrl
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: model || process.env.AI_MODEL || "openai/gpt-oss-20b",
+        model: imageUrl ? "qwen/qwen3.8-27b" : (model || process.env.AI_MODEL || "openai/gpt-oss-20b"),
         temperature: 0.2,
         response_format: { type: "json_object" },
-        messages: [{ role: "system", content: "Return valid JSON only." }, { role: "user", content: prompt }]
+        messages: [{ role: "system", content: "Return valid JSON only." }, { role: "user", content: imageUrl ? [{ type: "text", text: prompt + "\\nInspect the approved outfit image and use visible garment details to create the component list." }, { type: "image_url", image_url: { url: imageUrl } }] : prompt }]
       }),
       signal: AbortSignal.timeout(25000)
     });
@@ -89,7 +89,7 @@ async function createPlan({ brief, profile, description, budget, apiKey, baseUrl
 }
 
 export async function searchApprovedOutfit({
-  brief, profile = {}, description = "", budget,
+  brief, profile = {}, description = "", imageUrl = null, budget,
   apiKey = process.env.GROQ_API_KEY || process.env.AI_API_KEY,
   baseUrl, model, shoppingApiKey = process.env.SERPAPI_KEY,
   fetchImpl = fetch, searchImpl = searchGoogleShopping
@@ -99,8 +99,14 @@ export async function searchApprovedOutfit({
     throw fail("Please provide a valid total outfit budget in INR.", 400, "INVALID_OUTFIT_BUDGET");
   }
   if (!shoppingApiKey) throw fail("Live shopping is not configured. Add SERPAPI_KEY to the backend environment.", 503, "SHOPPING_NOT_CONFIGURED");
+  if (imageUrl) {
+    let parsed;
+    try { parsed = new URL(imageUrl); } catch { throw fail("The approved look image URL is invalid."); }
+    const allowedHost = parsed.hostname === "fal.media" || parsed.hostname.endsWith(".fal.media") || parsed.hostname === "storage.googleapis.com";
+    if (parsed.protocol !== "https:" || !allowedHost || parsed.username || parsed.password) throw fail("Only the generated LooksyAI preview can be used for visual product matching.");
+  }
 
-  const components = await createPlan({ brief, profile, description, budget: totalBudget, apiKey, baseUrl, model, fetchImpl });
+  const components = await createPlan({ brief, profile, description, imageUrl, budget: totalBudget, apiKey, baseUrl, model, fetchImpl });
   const searched = await Promise.all(components.map(async component => {
     const providerResult = await searchImpl({
       query: component.searchQuery,
