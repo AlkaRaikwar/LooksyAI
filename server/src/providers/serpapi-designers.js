@@ -31,7 +31,7 @@ export function normalizeDesigner(result) {
     name: name.slice(0, 140),
     address: address.slice(0, 240),
     phone: phone.slice(0, 50) || null,
-    website: /^https?:\/\//i.test(website) ? website.slice(0, 500) : null,
+    website: safeHttpUrl(website),
     rating: Number.isFinite(rating) && rating >= 0 && rating <= 5 ? rating : null,
     reviewCount: Number.isFinite(reviews) && reviews >= 0 ? Math.floor(reviews) : null,
     mapsUrl: safeHttpUrl(mapsUrl),
