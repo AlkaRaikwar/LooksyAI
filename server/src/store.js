@@ -60,3 +60,20 @@ export async function removeMemoryRecord(kind,id) {
   const key = kind === "wishlist" ? "wishlist" : "cart";
   memory[key] = memory[key].filter(x=>x.id!==id);
 }
+
+export async function updateRecord(kind, id, updates) {
+  if (mongoose.connection.readyState === 1) {
+    const Model = {cart:Cart,wishlist:Wishlist,rfq:RFQ,order:Order,ledger:Ledger}[kind];
+    if (!Model) throw new Error("Unsupported record type");
+    const existing = await Model.findById(id).lean();
+    if (!existing) return null;
+    const next = { ...existing.payload, ...updates, id: String(existing._id) };
+    await Model.findByIdAndUpdate(id, { $set: { payload: next } });
+    return next;
+  }
+  const key = kind === "rfq" ? "rfqs" : kind === "order" ? "orders" : kind === "ledger" ? "ledger" : kind;
+  const item = memory[key]?.find(entry => entry.id === id);
+  if (!item) return null;
+  Object.assign(item, updates);
+  return item;
+}
