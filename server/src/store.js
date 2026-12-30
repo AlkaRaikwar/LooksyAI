@@ -52,7 +52,7 @@ export async function listRecords(kind) {
   if (mongoose.connection.readyState === 1) {
     const Model = {cart:Cart,wishlist:Wishlist,rfq:RFQ,order:Order,ledger:Ledger}[kind];
     const docs = await Model.find().sort({createdAt:-1}).lean();
-    return docs.map(d=>d.payload);
+    return docs.map(d=>({ ...d.payload, id: String(d._id) }));
   }
   return memory[kind === "rfq" ? "rfqs" : kind === "order" ? "orders" : kind === "ledger" ? "ledger" : kind];
 }
