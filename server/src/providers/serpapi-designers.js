@@ -23,17 +23,16 @@ export function normalizeDesigner(result) {
   const rating = Number(result?.rating);
   const reviews = Number(result?.reviews || result?.reviews_count);
   const placeId = String(result?.place_id || "").trim();
-  const mapsUrl = String(result?.link || result?.gps_coordinates?.latitude && result?.gps_coordinates?.longitude
-    ? result?.link || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name + " " + address)}`
-    : "").trim();
+  const mapsUrl = safeHttpUrl(result?.link) ||
+    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name + " " + address)}`;
   return {
     id: placeId || `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${address.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 30)}`,
     name: name.slice(0, 140),
     address: address.slice(0, 240),
     phone: phone.slice(0, 50) || null,
     website: safeHttpUrl(website),
-    rating: Number.isFinite(rating) && rating >= 0 && rating <= 5 ? rating : null,
-    reviewCount: Number.isFinite(reviews) && reviews >= 0 ? Math.floor(reviews) : null,
+    rating: result?.rating != null && Number.isFinite(rating) && rating >= 0 && rating <= 5 ? rating : null,
+    reviewCount: (result?.reviews != null || result?.reviews_count != null) && Number.isFinite(reviews) && reviews >= 0 ? Math.floor(reviews) : null,
     mapsUrl: safeHttpUrl(mapsUrl),
     source: "SerpApi Google Maps"
   };
