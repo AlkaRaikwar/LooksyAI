@@ -1,5 +1,10 @@
 const SERPAPI_ENDPOINT = "https://serpapi.com/search.json";
 
+function safeHttpUrl(value) {
+  try { return ["http:", "https:"].includes(new URL(String(value)).protocol) ? String(value).slice(0, 500) : null; }
+  catch { return null; }
+}
+
 export class DesignerSearchError extends Error {
   constructor(message, code, status = 502) {
     super(message);
@@ -29,7 +34,7 @@ export function normalizeDesigner(result) {
     website: /^https?:\/\//i.test(website) ? website.slice(0, 500) : null,
     rating: Number.isFinite(rating) && rating >= 0 && rating <= 5 ? rating : null,
     reviewCount: Number.isFinite(reviews) && reviews >= 0 ? Math.floor(reviews) : null,
-    mapsUrl: mapsUrl || null,
+    mapsUrl: safeHttpUrl(mapsUrl),
     source: "SerpApi Google Maps"
   };
 }
