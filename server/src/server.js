@@ -417,7 +417,7 @@ app.post("/api/designers/rfq", async (req, res, next) => {
       address: String(item?.address || "").slice(0, 240),
       phone: item?.phone ? String(item.phone).slice(0, 50) : null,
       website: safePublicHttpUrl(item?.website),
-      rating: Number.isFinite(Number(item?.rating)) ? Number(item.rating) : null,
+      rating: item?.rating != null && Number.isFinite(Number(item.rating)) ? Number(item.rating) : null,
       mapsUrl: safePublicHttpUrl(item?.mapsUrl),
     })).filter(item => item.id && item.name && item.address);
     const record = await addRecord("rfq", {
