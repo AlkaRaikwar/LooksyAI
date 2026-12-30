@@ -504,21 +504,8 @@ app.post("/api/designers/rfq/:id/analyze-response", async (req, res, next) => {
       receivedAt: new Date().toISOString(),
       source: "user-pasted-designer-response"
     };
-    const quote = analysis.quotedPriceINR && analysis.deliveryDays
-      ? {
-          id: randomUUID(),
-          designerName: designer.name,
-          amount: analysis.quotedPriceINR,
-          deliveryDays: analysis.deliveryDays,
-          notes: [analysis.summary, analysis.paymentTerms].filter(Boolean).join(" · ").slice(0, 1000),
-          recordedAt: responseRecord.receivedAt,
-          source: "ai-extracted-from-user-pasted-designer-message",
-          reviewedByUser: false
-        }
-      : null;
     const updated = await updateRecord("rfq", req.params.id, {
       responses: [...(existing.responses || []), responseRecord],
-      quotes: quote ? [...(existing.quotes || []), quote] : (existing.quotes || []),
       status: "designer-response-analysed"
     });
     res.status(201).json({ request: updated, response: responseRecord, analysis });
