@@ -1145,6 +1145,8 @@ function Designers({ rfqs, notify, refresh }) {
   const [searchBusy, setSearchBusy] = useState(false);
   const [saveBusy, setSaveBusy] = useState(false);
   const [quoteDrafts, setQuoteDrafts] = useState({});
+  const [responseDrafts, setResponseDrafts] = useState({});
+  const [responseBusy, setResponseBusy] = useState({});
 
   function whatsappDraft(designer, briefText = description, details = {}) {
     let digits = String(designer.phone || "").split("").filter(char => char >= "0" && char <= "9").join("");
@@ -1203,6 +1205,35 @@ function Designers({ rfqs, notify, refresh }) {
       notify(error.message);
     } finally {
       setSaveBusy(false);
+    }
+  }
+
+  function negotiationWhatsAppUrl(designer, draft) {
+    let digits = String(designer.phone || "").split("").filter(char => char >= "0" && char <= "9").join("");
+    if (digits.length === 10) digits = "91" + digits;
+    return digits && draft ? `https://wa.me/${digits}?text=${encodeURIComponent(draft)}` : null;
+  }
+
+  async function analyseResponse(request, designer) {
+    const key = `${request.id}:${designer.name}`;
+    const message = String(responseDrafts[key] || "").trim();
+    if (message.length < 10) {
+      notify("Paste the designer's actual reply first (at least 10 characters).");
+      return;
+    }
+    setResponseBusy(current => ({ ...current, [key]: true }));
+    try {
+      await api(`/designers/rfq/${encodeURIComponent(request.id)}/analyze-response`, {
+        method: "POST",
+        body: JSON.stringify({ designerName: designer.name, message })
+      });
+      await refresh();
+      setResponseDrafts(current => ({ ...current, [key]: "" }));
+      notify("Designer reply analysed and saved. Review all extracted details before negotiating.");
+    } catch (error) {
+      notify(error.message);
+    } finally {
+      setResponseBusy(current => ({ ...current, [key]: false }));
     }
   }
 
@@ -1304,6 +1335,46 @@ function Designers({ rfqs, notify, refresh }) {
                   {designer.phone ? <><a href={`tel:${designer.phone.replace(/[^+0-9]/g, "")}`}>{designer.phone}</a>{whatsappDraft(designer, request.description, request) && <a href={whatsappDraft(designer, request.description, request)} target="_blank" rel="noreferrer">WhatsApp brief ↗</a>}</> : <span>No phone listed</span>}
                 </div>
               ))}
+            </div>
+            <div className="designer-response-entry">
+              <b>AI designer reply analysis</b>
+              <p>Paste the actual message you received. LooksyAI will extract stated price, delivery, inclusions and missing terms, then prepare a negotiation draft. Nothing is sent automatically.</p>
+              {(request.designers || []).map(designer => {
+                const key = `${request.id}:${designer.name}`;
+                const draft = responseDrafts[key] || "";
+                return (
+                  <div className="designer-response-form" key={key}>
+                    <strong>{designer.name}</strong>
+                    <textarea value={draft} onChange={event => setResponseDrafts(current => ({ ...current, [key]: event.target.value }))} maxLength={6000} placeholder="Paste the designer's WhatsApp message, email reply or quotation..." />
+                    <button type="button" className="secondary" disabled={Boolean(responseBusy[key]) || draft.trim().length < 10} onClick={() => analyseResponse(request, designer)}>{responseBusy[key] ? "Analysing..." : "Analyse designer reply"}</button>
+                  </div>
+                );
+              })}
+              {(request.responses || []).map(response => {
+                const designer = (request.designers || []).find(item => item.name === response.designerName);
+                const analysis = response.analysis || {};
+                const waUrl = designer ? negotiationWhatsAppUrl(designer, analysis.negotiationDraft) : null;
+                return (
+                  <article className="designer-analysis-card" key={response.id}>
+                    <div className="designer-analysis-heading"><b>{response.designerName}</b><small>{new Date(response.receivedAt).toLocaleString()}</small></div>
+                    <p>{analysis.summary}</p>
+                    <div className="designer-analysis-facts">
+                      <span><small>Quoted price</small><b>{analysis.quotedPriceINR != null ? `₹${Number(analysis.quotedPriceINR).toLocaleString("en-IN")}` : "Not stated"}</b></span>
+                      <span><small>Delivery</small><b>{analysis.deliveryDays != null ? `${analysis.deliveryDays} days` : "Not stated"}</b></span>
+                      <span><small>Advance</small><b>{analysis.advanceINR != null ? `₹${Number(analysis.advanceINR).toLocaleString("en-IN")}` : "Not stated"}</b></span>
+                    </div>
+                    {analysis.includes?.length > 0 && <p><b>Includes:</b> {analysis.includes.join(", ")}</p>}
+                    {analysis.exclusions?.length > 0 && <p><b>Excludes:</b> {analysis.exclusions.join(", ")}</p>}
+                    {analysis.paymentTerms && <p><b>Payment terms:</b> {analysis.paymentTerms}</p>}
+                    {analysis.quoteValidity && <p><b>Quote validity:</b> {analysis.quoteValidity}</p>}
+                    {analysis.missingDetails?.length > 0 && <p><b>Ask before agreeing:</b> {analysis.missingDetails.join(", ")}</p>}
+                    {analysis.concerns?.length > 0 && <p><b>Potential concerns:</b> {analysis.concerns.join(", ")}</p>}
+                    <details><summary>Original designer message</summary><p>{response.originalMessage}</p></details>
+                    {analysis.negotiationDraft && <div className="designer-negotiation-draft"><b>Suggested reply (review before sending)</b><p>{analysis.negotiationDraft}</p>{waUrl && <a href={waUrl} target="_blank" rel="noreferrer">Open WhatsApp draft ↗</a>}</div>}
+                    <small className="designer-ai-disclaimer">AI extraction may be inaccurate. Confirm every term with the designer. This analysis is not a verified contract or designer commitment.</small>
+                  </article>
+                );
+              })}
             </div>
             <div className="designer-quote-entry">
               <b>Record a quotation you received</b>
