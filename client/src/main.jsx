@@ -1146,16 +1146,17 @@ function Designers({ rfqs, notify, refresh }) {
   const [saveBusy, setSaveBusy] = useState(false);
   const [quoteDrafts, setQuoteDrafts] = useState({});
 
-  function whatsappDraft(designer, briefText = description) {
-    const digits = String(designer.phone || "").split("").filter(char => char >= "0" && char <= "9").join("");
+  function whatsappDraft(designer, briefText = description, details = {}) {
+    let digits = String(designer.phone || "").split("").filter(char => char >= "0" && char <= "9").join("");
+    if (digits.length === 10) digits = "91" + digits;
     if (!digits) return null;
     const message = [
       `Hello ${designer.name}, I found your studio through LooksyAI.`,
       "I am looking for a custom outfit and wanted to check whether you take made-to-order requests.",
-      `Occasion: ${occasion}`,
+      `Occasion: ${details.occasion || occasion}`,
       `Design brief: ${briefText}`,
-      `My maximum budget: ₹${Number(budget).toLocaleString("en-IN")}`,
-      `Location: ${location}`,
+      `My maximum budget: ₹${Number(details.budget ?? budget).toLocaleString("en-IN")}`,
+      `Location: ${details.location || location}`,
       "Could you please share whether this is feasible, your quotation, what is included, and the expected delivery timeline?"
     ].join(String.fromCharCode(10));
     return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
@@ -1300,7 +1301,7 @@ function Designers({ rfqs, notify, refresh }) {
               {(request.designers || []).map(designer => (
                 <div className="saved-designer" key={designer.id}>
                   <div><b>{designer.name}</b><small>{designer.address}</small></div>
-                  {designer.phone ? <a href={`tel:${designer.phone.replace(/[^+0-9]/g, "")}`}>{designer.phone}</a> : <span>No phone listed</span>}
+                  {designer.phone ? <><a href={`tel:${designer.phone.replace(/[^+0-9]/g, "")}`}>{designer.phone}</a>{whatsappDraft(designer, request.description, request) && <a href={whatsappDraft(designer, request.description, request)} target="_blank" rel="noreferrer">WhatsApp brief ↗</a>}</> : <span>No phone listed</span>}
                 </div>
               ))}
             </div>
