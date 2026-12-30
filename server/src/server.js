@@ -20,6 +20,7 @@ import { searchGoogleShopping } from "./providers/serpapi.js";
 import { generateLookImage } from "./providers/fal.js";
 import { searchApprovedOutfit } from "./features/shopping/outfit-agent.js";
 import { searchLocalDesigners } from "./providers/serpapi-designers.js";
+import { analyzeDesignerResponse } from "./features/designers/negotiation.js";
 
 const app = express();
 
@@ -464,6 +465,63 @@ app.post("/api/designers/rfq/:id/quotes", async (req, res, next) => {
     const quote = { id: randomUUID(), designerName, amount, deliveryDays, notes, recordedAt: new Date().toISOString(), source: "user-entered-designer-quotation" };
     const updated = await updateRecord("rfq", req.params.id, { quotes: [...(existing.quotes || []), quote], status: "quotes-collected" });
     res.status(201).json(updated);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Analyse a designer reply supplied by the user; no message is sent to the designer.
+app.post("/api/designers/rfq/:id/analyze-response", async (req, res, next) => {
+  try {
+    const records = await listRecords("rfq");
+    const existing = records.find(item => item.id === req.params.id);
+    if (!existing) {
+      const error = new Error("Custom design request not found.");
+      error.status = 404;
+      error.code = "RFQ_NOT_FOUND";
+      throw error;
+    }
+    const designerName = String(req.body?.designerName || "").trim();
+    const designer = (existing.designers || []).find(item => item.name.toLowerCase() === designerName.toLowerCase());
+    if (!designer) {
+      const error = new Error("Choose a designer saved in this custom-design request.");
+      error.status = 400;
+      error.code = "DESIGNER_NOT_IN_SHORTLIST";
+      throw error;
+    }
+    const message = String(req.body?.message || "").trim();
+    const analysis = await analyzeDesignerResponse({
+      message,
+      brief: existing.description,
+      budget: existing.budget,
+      occasion: existing.occasion
+    });
+    const responseRecord = {
+      id: randomUUID(),
+      designerName: designer.name,
+      originalMessage: message,
+      analysis,
+      receivedAt: new Date().toISOString(),
+      source: "user-pasted-designer-response"
+    };
+    const quote = analysis.quotedPriceINR && analysis.deliveryDays
+      ? {
+          id: randomUUID(),
+          designerName: designer.name,
+          amount: analysis.quotedPriceINR,
+          deliveryDays: analysis.deliveryDays,
+          notes: [analysis.summary, analysis.paymentTerms].filter(Boolean).join(" · ").slice(0, 1000),
+          recordedAt: responseRecord.receivedAt,
+          source: "ai-extracted-from-user-pasted-designer-message",
+          reviewedByUser: false
+        }
+      : null;
+    const updated = await updateRecord("rfq", req.params.id, {
+      responses: [...(existing.responses || []), responseRecord],
+      quotes: quote ? [...(existing.quotes || []), quote] : (existing.quotes || []),
+      status: "designer-response-analysed"
+    });
+    res.status(201).json({ request: updated, response: responseRecord, analysis });
   } catch (error) {
     next(error);
   }
