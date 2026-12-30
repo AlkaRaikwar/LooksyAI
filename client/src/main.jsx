@@ -68,6 +68,9 @@ function App() {
   const [stylingLook, setStylingLook] = useState(null);
   const [stylingRefinement, setStylingRefinement] = useState("");
   const [stylingApproved, setStylingApproved] = useState(false);
+  const [shoppingBusy, setShoppingBusy] = useState(false);
+  const [outfitShopping, setOutfitShopping] = useState(null);
+  const [shoppingImageConsent, setShoppingImageConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [searchInfo, setSearchInfo] = useState(null);
@@ -187,6 +190,8 @@ function App() {
 
     setStylingBusy(true);
     setStylingApproved(false);
+    setShoppingImageConsent(false);
+    setOutfitShopping(null);
     try {
       const result = await api("/styling/looks", {
         method: "POST",
@@ -211,7 +216,43 @@ function App() {
   function approveStylingLook() {
     if (!stylingLook || stylingBusy) return;
     setStylingApproved(true);
-    notify("Look approved. Product matching is the next development step.");
+    setOutfitShopping(null);
+    notify("Look approved. You can now find real products for this outfit.");
+  }
+
+  async function shopApprovedLook() {
+    if (!stylingLook || !stylingApproved || shoppingBusy) return;
+    const budget = Number(stylingProfile.budget);
+    if (!shoppingImageConsent) {
+      notify("Please consent to sharing the generated look preview with Groq for visual product matching.");
+      return;
+    }
+    if (!Number.isFinite(budget) || budget <= 0) {
+      notify("Enter your total outfit budget in INR before searching.");
+      return;
+    }
+    setShoppingBusy(true);
+    setOutfitShopping(null);
+    try {
+      const result = await api("/styling/shop-approved-look", {
+        method: "POST",
+        body: JSON.stringify({
+          approved: true,
+          brief: stylingBrief.trim(),
+          profile: stylingProfile,
+          description: stylingLook.description || "",
+          imageUrl: stylingLook.imageUrl,
+          imageConsent: shoppingImageConsent,
+          budget
+        })
+      });
+      setOutfitShopping(result);
+      notify("Product matching is complete. Review each retailer listing and its price.");
+    } catch (error) {
+      notify(error.message);
+    } finally {
+      setShoppingBusy(false);
+    }
   }
 
   async function send() {
@@ -567,6 +608,8 @@ function App() {
                         setStylingBrief(event.target.value);
                         setStylingLook(null);
                         setStylingApproved(false);
+                        setShoppingImageConsent(false);
+                        setOutfitShopping(null);
                       }}
                       placeholder="e.g. I need a classy wedding guest look for an evening function. I prefer understated luxury, jewel tones and a modern silhouette. Keep the complete look under ₹5,000."
                       maxLength={2000}
@@ -707,7 +750,61 @@ function App() {
                             </div>
                           </div>
                         ) : (
-                          <div className="styling-approved"><b>Look approved</b><span>Product matching will use this approved concept in the next development step.</span></div>
+                          <div className="styling-approved"><b>Look approved</b><span>Next, LooksyAI will search real Google Shopping listings for the pieces in this look. Your total budget stays a hard limit.</span></div>
+                          <div className="approved-shopping">
+                            <label htmlFor="approved-look-budget">Total outfit budget (INR)</label>
+                            <div className="approved-shopping-controls">
+                              <input id="approved-look-budget" type="number" min="1" max="10000000" value={stylingProfile.budget} onChange={(event) => {
+                                setStylingProfile(current => ({ ...current, budget: event.target.value }));
+                                setOutfitShopping(null);
+                              }} placeholder="e.g. 5000" />
+                              <button className="primary" disabled={shoppingBusy || !stylingProfile.budget || !shoppingImageConsent} onClick={shopApprovedLook}>
+                                {shoppingBusy ? "Finding products..." : "Find products for this look"}
+                              </button>
+                            </div>
+                            <label className="approved-look-consent"><input type="checkbox" checked={shoppingImageConsent} onChange={(event) => { setShoppingImageConsent(event.target.checked); if (!event.target.checked) setOutfitShopping(null); }} /> Share this generated outfit preview with Groq so the shopping agent can visually identify the garments, footwear and accessories. This is separate from the earlier fal.ai photo consent.</label>
+                            <small>Search uses live Google Shopping listings via SerpApi. Prices and availability can change on retailer sites.</small>
+                          </div>
+                          {outfitShopping && (
+                            <div className="outfit-shopping-results">
+                              <div className="outfit-shopping-summary">
+                                <b>Shopping results</b>
+                                <span>{outfitShopping.matchedComponents} of {outfitShopping.componentCount} outfit categories matched</span>
+                                {outfitShopping.recommendedTotal !== null && (
+                                  <strong>Lowest listed combination: ₹{Number(outfitShopping.recommendedTotal).toLocaleString("en-IN")} / ₹{Number(outfitShopping.totalBudget).toLocaleString("en-IN")}</strong>
+                                )}
+                              </div>
+                              {outfitShopping.components.map((component) => (
+                                <div className="outfit-component" key={component.key}>
+                                  <div className="outfit-component-heading">
+                                    <div><b>{component.name}</b><small>Budget allocation: ₹{Number(component.budgetAllocation).toLocaleString("en-IN")}</small></div>
+                                    <span>{component.status === "found" ? "Listings found" : "No matching listing"}</span>
+                                  </div>
+                                  {component.products.length ? (
+                                    <div className="outfit-product-list">
+                                      {component.products.map((product) => (
+                                        <article className="outfit-product" key={product.id}>
+                                          {product.image ? <img src={product.image} alt={product.name} loading="lazy" /> : <div className="outfit-product-no-image">No image</div>}
+                                          <div className="outfit-product-info">
+                                            <b>{product.name}</b>
+                                            <span>{product.source}</span>
+                                            <strong>{product.price === null ? "Price not listed" : "₹" + Number(product.price).toLocaleString("en-IN")}</strong>
+                                            {product.rating !== null && <small>Rating: {product.rating}/5</small>}
+                                            {product.link && <a href={product.link} target="_blank" rel="noreferrer">View retailer listing ↗</a>}
+                                          </div>
+                                        </article>
+                                      ))}
+                                    </div>
+                                  ) : (
+                                    <p className="outfit-no-match">No linked listing was found within this budget allocation. No product has been substituted or fabricated.</p>
+                                  )}
+                                </div>
+                              ))}
+                              {outfitShopping.matchedComponents < outfitShopping.componentCount && (
+                                <p className="outfit-budget-note">Some outfit pieces were not found within the current budget allocation. You can raise the total budget and search again, or consider a custom design later.</p>
+                              )}
+                            </div>
+                          )}
                         )}
                       </>
                     ) : (
