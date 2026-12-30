@@ -1146,6 +1146,21 @@ function Designers({ rfqs, notify, refresh }) {
   const [saveBusy, setSaveBusy] = useState(false);
   const [quoteDrafts, setQuoteDrafts] = useState({});
 
+  function whatsappDraft(designer, briefText = description) {
+    const digits = String(designer.phone || "").replace(/\\D/g, "");
+    if (!digits) return null;
+    const message = [
+      `Hello ${designer.name}, I found your studio through LooksyAI.`,
+      "I am looking for a custom outfit and wanted to check whether you take made-to-order requests.",
+      `Occasion: ${occasion}`,
+      `Design brief: ${briefText}`,
+      `My maximum budget: ₹${Number(budget).toLocaleString("en-IN")}`,
+      `Location: ${location}`,
+      "Could you please share whether this is feasible, your quotation, what is included, and the expected delivery timeline?"
+    ].join("\\n");
+    return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+  }
+
   async function search(event) {
     event.preventDefault();
     if (description.trim().length < 10 || location.trim().length < 2 || Number(budget) <= 0) {
@@ -1256,7 +1271,7 @@ function Designers({ rfqs, notify, refresh }) {
                     {designer.rating !== null && <div className="designer-rating"><Star size={13} /> {designer.rating.toFixed(1)} {designer.reviewCount !== null ? `(${designer.reviewCount} reviews)` : ""}</div>}
                     <p>{designer.address}</p>
                     <div className="designer-contact-links">
-                      {designer.phone ? <a href={`tel:${designer.phone.replace(/[^+0-9]/g, "")}`}>Call {designer.phone}</a> : <span>Phone not listed</span>}
+                      {designer.phone ? <><a href={`tel:${designer.phone.replace(/[^+0-9]/g, "")}`}>Call {designer.phone}</a>{whatsappDraft(designer) && <a href={whatsappDraft(designer)} target="_blank" rel="noreferrer">WhatsApp brief ↗</a>}</> : <span>Phone not listed</span>}
                       {designer.website && <a href={designer.website} target="_blank" rel="noreferrer">Website ↗</a>}
                       {designer.mapsUrl && <a href={designer.mapsUrl} target="_blank" rel="noreferrer">Maps ↗</a>}
                     </div>
