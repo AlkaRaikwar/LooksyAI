@@ -188,3 +188,31 @@
 .designer-quote-row{display:grid;grid-template-columns:1.2fr .7fr .6fr 2fr;gap:9px;align-items:center;padding:8px 0;border-top:1px solid #f0ebe4;font-size:10px}
 .designer-quote-row small{font-size:9px;color:#8c8377}
 @media(max-width:760px){.designer-cards,.saved-designer-list{grid-template-columns:1fr}.designer-results-toolbar{align-items:stretch;flex-direction:column}.designer-quote-form{grid-template-columns:1fr 1fr}.designer-quote-form strong{grid-column:1/-1}.designer-quote-form input:last-of-type{grid-column:1/-1}.designer-quote-row{grid-template-columns:1fr 1fr}.designer-quote-row small{grid-column:1/-1}}
+
+
+/* AI-assisted designer quotation review and negotiation */
+.designer-response-entry{margin-top:14px;padding:13px;border:1px solid #e9e2d7;border-radius:8px;background:#fdfbf7}
+.designer-response-entry>b{display:block;font-size:11px}
+.designer-response-entry>p{font-size:10px;line-height:1.55;color:#82796d}
+.designer-response-form{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:9px 0;border-top:1px solid #eee8df}
+.designer-response-form strong{grid-column:1/-1;font-size:10px}
+.designer-response-form textarea{grid-column:1/-1;width:100%;min-height:78px;padding:10px;border:1px solid #e7dfd3;border-radius:6px;resize:vertical;font:10px/1.5 'DM Sans';box-sizing:border-box}
+.designer-response-form button{justify-self:start;min-height:32px;font-size:9px}
+.designer-analysis-card{margin-top:12px;padding:13px;border:1px solid #e8dfd2;border-radius:8px;background:#fff}
+.designer-analysis-heading{display:flex;justify-content:space-between;gap:10px}
+.designer-analysis-heading b{font-size:11px}
+.designer-analysis-heading small,.designer-ai-disclaimer{font-size:9px;color:#93897c}
+.designer-analysis-card>p{font-size:10px;line-height:1.55;color:#766d61}
+.designer-analysis-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.designer-analysis-facts span{padding:8px;background:#f8f5ef;border-radius:6px}
+.designer-analysis-facts small,.designer-analysis-facts b{display:block}
+.designer-analysis-facts small{font-size:8px;color:#918779}
+.designer-analysis-facts b{font-size:12px;margin-top:3px}
+.designer-analysis-card details{font-size:9px;color:#756c60}
+.designer-analysis-card details p{white-space:pre-wrap;line-height:1.5}
+.designer-negotiation-draft{margin-top:10px;padding:10px;background:#f6f1e8;border-radius:6px}
+.designer-negotiation-draft b{font-size:10px}
+.designer-negotiation-draft p{white-space:pre-wrap;font-size:10px;line-height:1.55}
+.designer-negotiation-draft a{font-size:10px;font-weight:700;color:#8b6940;text-decoration:none}
+.designer-ai-disclaimer{display:block;margin-top:9px;line-height:1.5}
+@media(max-width:760px){.designer-response-form{grid-template-columns:1fr}.designer-analysis-facts{grid-template-columns:1fr 1fr}}
