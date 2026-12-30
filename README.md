@@ -42,7 +42,7 @@ See `server/.env.example`. `MONGO_URI` is optional. Without it, the app runs wit
 This is a working MVP/demo, not a production commerce or regulated financial product.
 - Retailer catalogues are seeded demo products; no retailer inventory, prices, or affiliate feeds are represented as live.
 - Image upload is accepted for the brief UI, but advanced garment segmentation / visual embeddings are not implemented.
-- Designer RFQs are stored in the app; no real designer network or WhatsApp dispatch is connected.
+- Designer discovery uses Google Maps listings through SerpApi; users must verify listings and send any pre-filled WhatsApp brief themselves. LooksyAI does not automatically contact designers or negotiate on their behalf.
 - Checkout is sandbox/demo only; no money is charged.
 - The ledger records demo order events only. It does not hold customer funds or create wallet value from an unspent declared budget.
 - Wishlist monitoring is manually triggerable demo logic, not continuous retailer price/stock polling.
