@@ -1147,7 +1147,7 @@ function Designers({ rfqs, notify, refresh }) {
   const [quoteDrafts, setQuoteDrafts] = useState({});
 
   function whatsappDraft(designer, briefText = description) {
-    const digits = String(designer.phone || "").replace(/\\D/g, "");
+    const digits = String(designer.phone || "").split("").filter(char => char >= "0" && char <= "9").join("");
     if (!digits) return null;
     const message = [
       `Hello ${designer.name}, I found your studio through LooksyAI.`,
@@ -1157,7 +1157,7 @@ function Designers({ rfqs, notify, refresh }) {
       `My maximum budget: ₹${Number(budget).toLocaleString("en-IN")}`,
       `Location: ${location}`,
       "Could you please share whether this is feasible, your quotation, what is included, and the expected delivery timeline?"
-    ].join("\\n");
+    ].join(String.fromCharCode(10));
     return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
   }
 
