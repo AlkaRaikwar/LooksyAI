@@ -8,7 +8,8 @@ import {
   initStore,
   addRecord,
   listRecords,
-  removeMemoryRecord
+  removeMemoryRecord,
+  updateRecord
 } from "./store.js";
 
 import { createShoppingRouter } from "./routes/shopping.js";
@@ -18,6 +19,7 @@ import { rankProducts } from "./features/shopping/ranking.js";
 import { searchGoogleShopping } from "./providers/serpapi.js";
 import { generateLookImage } from "./providers/fal.js";
 import { searchApprovedOutfit } from "./features/shopping/outfit-agent.js";
+import { searchLocalDesigners } from "./providers/serpapi-designers.js";
 
 const app = express();
 
@@ -27,6 +29,17 @@ app.use(cors({
 
 app.use(express.json({ limit: "10mb" }));
 app.use(morgan("dev"));
+
+function safePublicHttpUrl(value) {
+  try {
+    const parsed = new URL(String(value));
+    return ["http:", "https:"].includes(parsed.protocol) && !parsed.username && !parsed.password
+      ? parsed.toString().slice(0, 500)
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 const money = value => Math.max(0, Number(value) || 0);
 
@@ -351,29 +364,109 @@ app.post("/api/wishlist", async (req, res) => {
   res.status(201).json(saved);
 });
 
-// Designer RFQ - currently stored as a request; no real designer is contacted.
-app.post("/api/designers/rfq", async (req, res) => {
-  const { description, occasion, budget, location } = req.body || {};
-
-  if (!description) {
-    return res.status(400).json({
-      error: "Describe the custom design you need."
-    });
+// Live local designer discovery via SerpApi Google Maps.
+app.post("/api/designers/search", async (req, res, next) => {
+  try {
+    const location = String(req.body?.location || "").trim();
+    const description = String(req.body?.description || "").trim();
+    const occasion = String(req.body?.occasion || "").trim();
+    if (location.length < 2 || location.length > 120) {
+      const error = new Error("Enter a city or area to find nearby designers.");
+      error.status = 400;
+      error.code = "INVALID_DESIGNER_LOCATION";
+      throw error;
+    }
+    if (description.length < 10 || description.length > 2000) {
+      const error = new Error("Describe the custom outfit in 10–2,000 characters.");
+      error.status = 400;
+      error.code = "INVALID_DESIGN_BRIEF";
+      throw error;
+    }
+    const query = [occasion, "custom clothing designer boutique tailor", description.slice(0, 140)].filter(Boolean).join(" ");
+    const result = await searchLocalDesigners({ query, location, apiKey: process.env.SERPAPI_KEY });
+    res.json({ ...result, location, query, disclaimer: "Business details are sourced from Google Maps listings via SerpApi. They are not independently verified by LooksyAI. Confirm the business, phone number, services and availability before sharing personal information or paying." });
+  } catch (error) {
+    next(error);
   }
+});
 
-  const record = await addRecord("rfq", {
-    description,
-    occasion,
-    budget: money(budget),
-    location: location || "Not provided",
-    status: "submitted-demo"
-  });
-
-  res.status(201).json(record);
+// Save the approved custom-design brief and the discovered business shortlist.
+// This records a request; it does not send messages or contact designers.
+app.post("/api/designers/rfq", async (req, res, next) => {
+  try {
+    const description = String(req.body?.description || "").trim();
+    const location = String(req.body?.location || "").trim();
+    const occasion = String(req.body?.occasion || "").trim();
+    const budget = Number(req.body?.budget);
+    const designers = Array.isArray(req.body?.designers) ? req.body.designers.slice(0, 12) : [];
+    if (description.length < 10 || description.length > 2000 || location.length < 2 || location.length > 120) {
+      const error = new Error("A valid design brief and city/area are required to save this request.");
+      error.status = 400;
+      error.code = "INVALID_RFQ";
+      throw error;
+    }
+    if (!Number.isFinite(budget) || budget <= 0 || budget > 10000000) {
+      const error = new Error("Enter a valid custom-design budget in INR.");
+      error.status = 400;
+      error.code = "INVALID_RFQ_BUDGET";
+      throw error;
+    }
+    const safeDesigners = designers.map(item => ({
+      id: String(item?.id || "").slice(0, 180),
+      name: String(item?.name || "").slice(0, 140),
+      address: String(item?.address || "").slice(0, 240),
+      phone: item?.phone ? String(item.phone).slice(0, 50) : null,
+      website: safePublicHttpUrl(item?.website),
+      rating: item?.rating != null && Number.isFinite(Number(item.rating)) ? Number(item.rating) : null,
+      mapsUrl: safePublicHttpUrl(item?.mapsUrl),
+    })).filter(item => item.id && item.name && item.address);
+    const record = await addRecord("rfq", {
+      description,
+      occasion: occasion.slice(0, 100),
+      budget,
+      location,
+      designers: safeDesigners,
+      quotes: [],
+      status: "shortlisted-awaiting-user-contact",
+      contactStatus: "not-contacted-by-looksyai"
+    });
+    res.status(201).json(record);
+  } catch (error) {
+    next(error);
+  }
 });
 
 app.get("/api/designers/rfq", async (req, res) => {
   res.json(await listRecords("rfq"));
+});
+
+// Record a quotation the user actually received from a designer.
+app.post("/api/designers/rfq/:id/quotes", async (req, res, next) => {
+  try {
+    const designerName = String(req.body?.designerName || "").trim();
+    const amount = Number(req.body?.amount);
+    const deliveryDays = Number(req.body?.deliveryDays);
+    const notes = String(req.body?.notes || "").trim().slice(0, 1000);
+    if (!designerName || designerName.length > 140 || !Number.isFinite(amount) || amount <= 0 || amount > 10000000 || !Number.isInteger(deliveryDays) || deliveryDays < 1 || deliveryDays > 365) {
+      const error = new Error("Provide the designer name, a valid quotation amount and delivery days.");
+      error.status = 400;
+      error.code = "INVALID_DESIGNER_QUOTE";
+      throw error;
+    }
+    const records = await listRecords("rfq");
+    const existing = records.find(item => item.id === req.params.id);
+    if (!existing) {
+      const error = new Error("Custom design request not found.");
+      error.status = 404;
+      error.code = "RFQ_NOT_FOUND";
+      throw error;
+    }
+    const quote = { id: randomUUID(), designerName, amount, deliveryDays, notes, recordedAt: new Date().toISOString(), source: "user-entered-designer-quotation" };
+    const updated = await updateRecord("rfq", req.params.id, { quotes: [...(existing.quotes || []), quote], status: "quotes-collected" });
+    res.status(201).json(updated);
+  } catch (error) {
+    next(error);
+  }
 });
 
 // Demo checkout only
