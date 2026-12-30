@@ -90,3 +90,14 @@ A personal photo is optional and requires explicit consent before upload to fal.
 After a user approves a generated Look Studio concept, the user can enter a total outfit budget and request product matching. The backend asks the configured Groq model to inspect the generated look preview (only after a separate, explicit consent checkbox) and break it into up to five shopping components. It then searches each component using SerpApi Google Shopping, filters listings to each allocated budget, and returns retailer listing links, available images, prices and source details. The total outfit budget is treated as a hard limit; missing categories are reported rather than silently substituted. Users must verify current price, stock, size and delivery on the retailer page.
 
 The generated preview URL is sent to Groq only when the user checks the separate visual-matching consent control. The personal reference photo itself is not sent by this feature. This remains an aggregator-based search, not a direct official retailer integration. A custom-designer outreach agent and actual designer contact are not included in this feature.
+
+
+## Designer discovery and quotation workflow (Feature 3)
+
+The Designers page can search local custom-clothing designers, boutiques and tailors using SerpApi's Google Maps engine and the user's city/area. Listings may include public business name, address, phone, website, rating and a Maps link when the provider returns those fields. Missing contact fields remain missing; LooksyAI does not invent phone numbers or claim businesses are verified.
+
+Users can select listings, save a custom-design brief and shortlist to the RFQ collection, open a phone call or a pre-filled WhatsApp message, and send it themselves. Opening WhatsApp does not send the message; the user must review and press Send. LooksyAI does not automatically contact designers.
+
+Users can manually record quotations and delivery estimates they actually receive. The request tracker compares those user-entered quotes by amount and delivery days. It does not present generated or fabricated quotations as real designer responses. RFQs and quote records use the existing MongoDB-backed store when `MONGO_URI` is configured, otherwise they remain in in-memory demo mode and reset when the server restarts.
+
+The discovery endpoint is `POST /api/designers/search`; shortlist creation remains `POST /api/designers/rfq`; quote recording is `POST /api/designers/rfq/:id/quotes`. All live business discovery uses the existing `SERPAPI_KEY` environment variable. Google Maps listings may be stale or incomplete, so users should confirm business identity, services, price, inclusions, delivery and payment terms directly before committing.
