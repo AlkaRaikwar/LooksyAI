@@ -1138,26 +1138,68 @@ function Empty({ text }) {
 function Designers({ rfqs, notify, refresh }) {
   const [description, setDescription] = useState("");
   const [occasion, setOccasion] = useState("Wedding");
-  const [budget, setBudget] = useState(2000);
+  const [budget, setBudget] = useState(5000);
   const [location, setLocation] = useState("");
+  const [designers, setDesigners] = useState([]);
+  const [selected, setSelected] = useState([]);
+  const [searchBusy, setSearchBusy] = useState(false);
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [quoteDrafts, setQuoteDrafts] = useState({});
 
-  async function submit(event) {
+  async function search(event) {
     event.preventDefault();
+    if (description.trim().length < 10 || location.trim().length < 2 || Number(budget) <= 0) {
+      notify("Add a detailed design brief, city/area and valid budget first.");
+      return;
+    }
+    setSearchBusy(true);
+    setDesigners([]);
+    setSelected([]);
+    try {
+      const result = await api("/designers/search", {
+        method: "POST",
+        body: JSON.stringify({ description: description.trim(), occasion, budget: Number(budget), location: location.trim() })
+      });
+      setDesigners(result.designers || []);
+      notify(result.designers?.length ? `Found ${result.designers.length} local business listings.` : "No local designer listings were returned. Try a nearby city or a broader area.");
+    } catch (error) {
+      notify(error.message);
+    } finally {
+      setSearchBusy(false);
+    }
+  }
 
+  async function saveShortlist() {
+    const chosen = designers.filter(item => selected.includes(item.id));
+    if (!chosen.length) {
+      notify("Select at least one designer to save your shortlist.");
+      return;
+    }
+    setSaveBusy(true);
     try {
       await api("/designers/rfq", {
         method: "POST",
-        body: JSON.stringify({
-          description,
-          occasion,
-          budget,
-          location,
-        }),
+        body: JSON.stringify({ description: description.trim(), occasion, budget: Number(budget), location: location.trim(), designers: chosen })
       });
-
-      setDescription("");
       await refresh();
-      notify("Demo design request submitted");
+      notify("Custom design brief and designer shortlist saved.");
+    } catch (error) {
+      notify(error.message);
+    } finally {
+      setSaveBusy(false);
+    }
+  }
+
+  async function saveQuote(requestId, designerName) {
+    const draft = quoteDrafts[`${requestId}:${designerName}`] || {};
+    try {
+      await api(`/designers/rfq/${encodeURIComponent(requestId)}/quotes`, {
+        method: "POST",
+        body: JSON.stringify({ designerName, amount: Number(draft.amount), deliveryDays: Number(draft.deliveryDays), notes: draft.notes || "" })
+      });
+      await refresh();
+      setQuoteDrafts(current => ({ ...current, [`${requestId}:${designerName}`]: {} }));
+      notify("Quotation saved. It is marked as user-provided, not independently verified.");
     } catch (error) {
       notify(error.message);
     }
@@ -1167,102 +1209,116 @@ function Designers({ rfqs, notify, refresh }) {
     <>
       <PageTitle
         title="Made just for you"
-        sub="Can't find the exact piece? Send a custom-design request."
+        sub="Find local designers, share your custom brief yourself and compare the quotations you receive."
       />
 
-      <div className="designer-layout">
-        <form
-          className="panel designer-form"
-          onSubmit={submit}
-        >
-          <div className="eyebrow">CUSTOM DESIGN REQUEST</div>
+      <div className="designer-layout designer-agent-layout">
+        <form className="panel designer-form" onSubmit={search}>
+          <div className="eyebrow">CUSTOM DESIGN BRIEF</div>
           <h2>Describe your dream piece.</h2>
-
-          <label>What would you like made?</label>
-
-          <textarea
-            required
-            value={description}
-            onChange={(event) =>
-              setDescription(event.target.value)
-            }
-            placeholder="Describe the outfit, fabric, colour, details and reference..."
-          />
-
+          <label>What should the designer create?</label>
+          <textarea required minLength={10} maxLength={2000} value={description} onChange={event => setDescription(event.target.value)} placeholder="Describe outfit type, fabric, colour, silhouette, embroidery, fit and any reference details..." />
           <div className="formrow">
             <div>
               <label>Occasion</label>
-
-              <select
-                value={occasion}
-                onChange={(event) =>
-                  setOccasion(event.target.value)
-                }
-              >
-                <option>Wedding</option>
-                <option>Office</option>
-                <option>Party</option>
-                <option>Casual</option>
+              <select value={occasion} onChange={event => setOccasion(event.target.value)}>
+                <option>Wedding</option><option>Office</option><option>Party</option><option>Casual</option><option>Festive</option><option>Other</option>
               </select>
             </div>
-
             <div>
-              <label>Budget (₹)</label>
-
-              <input
-                type="number"
-                min="0"
-                value={budget}
-                onChange={(event) =>
-                  setBudget(Number(event.target.value))
-                }
-              />
+              <label>Maximum budget (₹)</label>
+              <input type="number" min="1" max="10000000" value={budget} onChange={event => setBudget(event.target.value)} />
             </div>
           </div>
-
-          <label>City / area (optional)</label>
-
-          <input
-            value={location}
-            onChange={(event) =>
-              setLocation(event.target.value)
-            }
-            placeholder="e.g. Jaipur"
-          />
-
-          <button className="primary" type="submit">
-            Submit design request <ArrowUpRight size={16} />
-          </button>
-
-          <small className="muted">
-            This stores a demo RFQ in your local app. It is not sent
-            to a real designer.
-          </small>
+          <label>City / area</label>
+          <input required minLength={2} maxLength={120} value={location} onChange={event => setLocation(event.target.value)} placeholder="e.g. Jaipur, Rajasthan" />
+          <button className="primary" type="submit" disabled={searchBusy}>{searchBusy ? "Searching local designers..." : "Find local designers"} <ArrowUpRight size={16} /></button>
+          <small className="muted">Uses live Google Maps business listings through SerpApi. LooksyAI does not independently verify these businesses or contact them.</small>
         </form>
 
-        <div className="panel">
-          <div className="eyebrow">REQUEST TRACKER</div>
-          <h2>Your requests</h2>
-
-          {rfqs.map((request, index) => (
-            <div
-              className="record"
-              key={request.id || index}
-            >
-              <b>
-                {request.occasion} · ₹{request.budget}
-              </b>
-
-              <span>{request.status}</span>
-              <small>{request.description}</small>
-            </div>
-          ))}
-
-          {!rfqs.length && (
-            <Empty text="Your custom requests will appear here." />
+        <div className="panel designer-results-panel">
+          <div className="eyebrow">LOCAL DESIGNER DISCOVERY</div>
+          <h2>Designer shortlist</h2>
+          {designers.length > 0 ? (
+            <>
+              <div className="designer-results-toolbar">
+                <span>{selected.length} selected · {designers.length} listings</span>
+                <button type="button" className="primary" disabled={!selected.length || saveBusy} onClick={saveShortlist}>{saveBusy ? "Saving..." : "Save selected shortlist"}</button>
+              </div>
+              <div className="designer-cards">
+                {designers.map(designer => (
+                  <article className="designer-card" key={designer.id}>
+                    <label className="designer-select">
+                      <input type="checkbox" checked={selected.includes(designer.id)} onChange={event => setSelected(current => event.target.checked ? [...current, designer.id] : current.filter(id => id !== designer.id))} />
+                      <span>Select designer</span>
+                    </label>
+                    <h3>{designer.name}</h3>
+                    {designer.rating !== null && <div className="designer-rating"><Star size={13} /> {designer.rating.toFixed(1)} {designer.reviewCount !== null ? `(${designer.reviewCount} reviews)` : ""}</div>}
+                    <p>{designer.address}</p>
+                    <div className="designer-contact-links">
+                      {designer.phone ? <a href={`tel:${designer.phone.replace(/[^+0-9]/g, "")}`}>Call {designer.phone}</a> : <span>Phone not listed</span>}
+                      {designer.website && <a href={designer.website} target="_blank" rel="noreferrer">Website ↗</a>}
+                      {designer.mapsUrl && <a href={designer.mapsUrl} target="_blank" rel="noreferrer">Maps ↗</a>}
+                    </div>
+                  </article>
+                ))}
+              </div>
+              <p className="designer-disclaimer">Listing details come from Google Maps via SerpApi and are not independently verified. Call the business to confirm custom-design services, current phone number, pricing, delivery date and availability. No designer has been contacted by LooksyAI.</p>
+            </>
+          ) : (
+            <Empty text={searchBusy ? "Searching for local designer listings..." : "Enter your design brief and location to discover local designers."} />
           )}
         </div>
       </div>
+
+      <section className="panel designer-request-tracker">
+        <div className="eyebrow">SAVED REQUESTS & QUOTATIONS</div>
+        <h2>Your custom design requests</h2>
+        {rfqs.map(request => (
+          <article className="designer-rfq-card" key={request.id}>
+            <div className="designer-rfq-heading">
+              <div><b>{request.occasion} · ₹{Number(request.budget).toLocaleString("en-IN")} max</b><small>{request.location} · {request.status}</small></div>
+              <span>Not contacted by LooksyAI</span>
+            </div>
+            <p>{request.description}</p>
+            <div className="saved-designer-list">
+              {(request.designers || []).map(designer => (
+                <div className="saved-designer" key={designer.id}>
+                  <div><b>{designer.name}</b><small>{designer.address}</small></div>
+                  {designer.phone ? <a href={`tel:${designer.phone.replace(/[^+0-9]/g, "")}`}>{designer.phone}</a> : <span>No phone listed</span>}
+                </div>
+              ))}
+            </div>
+            <div className="designer-quote-entry">
+              <b>Record a quotation you received</b>
+              {(request.designers || []).map(designer => {
+                const key = `${request.id}:${designer.name}`;
+                const draft = quoteDrafts[key] || {};
+                return (
+                  <div className="designer-quote-form" key={key}>
+                    <strong>{designer.name}</strong>
+                    <input aria-label={`Quote amount from ${designer.name}`} type="number" min="1" placeholder="Quote ₹" value={draft.amount || ""} onChange={event => setQuoteDrafts(current => ({ ...current, [key]: { ...current[key], amount: event.target.value } }))} />
+                    <input aria-label={`Delivery days from ${designer.name}`} type="number" min="1" max="365" placeholder="Delivery days" value={draft.deliveryDays || ""} onChange={event => setQuoteDrafts(current => ({ ...current, [key]: { ...current[key], deliveryDays: event.target.value } }))} />
+                    <input aria-label={`Notes from ${designer.name}`} placeholder="Inclusions / notes (optional)" value={draft.notes || ""} onChange={event => setQuoteDrafts(current => ({ ...current, [key]: { ...current[key], notes: event.target.value } }))} />
+                    <button type="button" className="secondary" onClick={() => saveQuote(request.id, designer.name)}>Save quote</button>
+                  </div>
+                );
+              })}
+            </div>
+            {(request.quotes || []).length > 0 && (
+              <div className="designer-quotes">
+                <b>Quotes received (lowest amount first)</b>
+                {[...request.quotes].sort((a,b) => a.amount - b.amount || a.deliveryDays - b.deliveryDays).map(quote => (
+                  <div className="designer-quote-row" key={quote.id}>
+                    <strong>{quote.designerName}</strong><span>₹{Number(quote.amount).toLocaleString("en-IN")}</span><span>{quote.deliveryDays} days</span><small>{quote.notes || "No additional notes"} · User-entered quotation</small>
+                  </div>
+                ))}
+              </div>
+            )}
+          </article>
+        ))}
+        {!rfqs.length && <Empty text="Saved design briefs and quotations will appear here." />}
+      </section>
     </>
   );
 }
