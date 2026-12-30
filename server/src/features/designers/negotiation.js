@@ -1,7 +1,7 @@
 const DEFAULT_MODEL = "openai/gpt-oss-20b";
 
 function extractJson(value) {
-  const text = String(value || "").trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
+  const text = String(value || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   try { return JSON.parse(text); } catch { return null; }
 }
 
