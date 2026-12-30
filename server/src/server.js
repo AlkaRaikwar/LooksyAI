@@ -30,6 +30,17 @@ app.use(cors({
 app.use(express.json({ limit: "10mb" }));
 app.use(morgan("dev"));
 
+function safePublicHttpUrl(value) {
+  try {
+    const parsed = new URL(String(value));
+    return ["http:", "https:"].includes(parsed.protocol) && !parsed.username && !parsed.password
+      ? parsed.toString().slice(0, 500)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 const money = value => Math.max(0, Number(value) || 0);
 
 function buildAgentSearchQuery(intent = {}) {
@@ -405,9 +416,9 @@ app.post("/api/designers/rfq", async (req, res, next) => {
       name: String(item?.name || "").slice(0, 140),
       address: String(item?.address || "").slice(0, 240),
       phone: item?.phone ? String(item.phone).slice(0, 50) : null,
-      website: item?.website && /^https?:\\/\\//i.test(item.website) ? String(item.website).slice(0, 500) : null,
+      website: safePublicHttpUrl(item?.website),
       rating: Number.isFinite(Number(item?.rating)) ? Number(item.rating) : null,
-      mapsUrl: item?.mapsUrl && /^https:\\/\\//i.test(item.mapsUrl) ? String(item.mapsUrl).slice(0, 500) : null
+      mapsUrl: safePublicHttpUrl(item?.mapsUrl),
     })).filter(item => item.id && item.name && item.address);
     const record = await addRecord("rfq", {
       description,
