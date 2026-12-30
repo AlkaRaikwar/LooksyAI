@@ -59,7 +59,9 @@ This is a working MVP/demo, not a production commerce or regulated financial pro
 - `POST /api/wishlist`
 - `GET /api/wishlist`
 - `POST /api/designers/rfq`
+- `POST /api/designers/search` — searches local designer and tailor business listings through Google Maps.
 - `GET /api/designers/rfq`
+- `POST /api/designers/rfq/:id/quotes` — records a quotation and delivery estimate actually received by the user.
 - `POST /api/checkout`
 - `GET /api/orders`
 - `GET /api/ledger`
