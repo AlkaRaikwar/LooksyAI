@@ -57,6 +57,21 @@ async function readJson(response) {
   return response.json().catch(() => ({}));
 }
 
+function providerErrorSummary(payload) {
+  if (typeof payload === "string") return payload.slice(0, 500);
+  if (!payload || typeof payload !== "object") return "No provider error details returned.";
+  const summary = {
+    detail: payload.detail,
+    error: payload.error,
+    message: payload.message,
+    code: payload.code,
+    type: payload.type
+  };
+  return Object.fromEntries(Object.entries(summary).filter(([, value]) =>
+    typeof value === "string" || typeof value === "number"
+  ));
+}
+
 function trustedQueueUrl(candidate, fallback) {
   if (!candidate) return fallback;
   try {
@@ -135,6 +150,10 @@ async function uploadReferencePhoto({ apiKey, photoDataUrl, fetchImpl }) {
 
   const uploadInfo = await readJson(initiateResponse);
   if (!initiateResponse.ok || !uploadInfo.upload_url || !uploadInfo.file_url) {
+    console.error("[fal] reference upload initialization rejected", {
+      status: initiateResponse.status,
+      details: providerErrorSummary(uploadInfo)
+    });
     throw httpError("The reference photo could not be uploaded to the image provider.");
   }
   const uploadUrl = trustedUploadUrl(uploadInfo.upload_url);
@@ -157,6 +176,10 @@ async function uploadReferencePhoto({ apiKey, photoDataUrl, fetchImpl }) {
   }
 
   if (!uploadResponse.ok) {
+    console.error("[fal] reference photo PUT failed", {
+      status: uploadResponse.status,
+      statusText: uploadResponse.statusText
+    });
     throw httpError("The reference photo upload failed. Please try again.");
   }
 
@@ -221,18 +244,22 @@ export async function generateLookImage({
 
   const submitted = await readJson(submitResponse);
   if (!submitResponse.ok || !submitted.request_id) {
+    console.error("[fal] image generation submission rejected", {
+      model: endpoint,
+      status: submitResponse.status,
+      details: providerErrorSummary(submitted)
+    });
     throw httpError("The image generation request could not be started.");
   }
 
-  const appPath = endpoint.split("/").slice(0, 2).join("/");
-  const requestPath = "/requests/" + encodeURIComponent(submitted.request_id);
+  const requestPath = "/" + endpoint + "/requests/" + encodeURIComponent(submitted.request_id);
   let statusUrl = trustedQueueUrl(
     submitted.status_url,
-    FAL_QUEUE_BASE + "/" + appPath + requestPath + "/status"
+    FAL_QUEUE_BASE + requestPath + "/status"
   );
   let responseUrl = trustedQueueUrl(
     submitted.response_url,
-    FAL_QUEUE_BASE + "/" + appPath + requestPath
+    FAL_QUEUE_BASE + requestPath
   );
 
   let completed = false;
