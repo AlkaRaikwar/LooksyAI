@@ -750,8 +750,9 @@ function App() {
                             </div>
                           </div>
                         ) : (
-                          <div className="styling-approved"><b>Look approved</b><span>Next, LooksyAI will search real Google Shopping listings for the pieces in this look. Your total budget stays a hard limit.</span></div>
-                          <div className="approved-shopping">
+                          <>
+                            <div className="styling-approved"><b>Look approved</b><span>Next, LooksyAI will search real Google Shopping listings for the pieces in this look. Your total budget stays a hard limit.</span></div>
+                            <div className="approved-shopping">
                             <label htmlFor="approved-look-budget">Total outfit budget (INR)</label>
                             <div className="approved-shopping-controls">
                               <input id="approved-look-budget" type="number" min="1" max="10000000" value={stylingProfile.budget} onChange={(event) => {
@@ -805,6 +806,7 @@ function App() {
                               )}
                             </div>
                           )}
+                          </>
                         )}
                       </>
                     ) : (
