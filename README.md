@@ -103,3 +103,12 @@ Users can select listings, save a custom-design brief and shortlist to the RFQ c
 Users can manually record quotations and delivery estimates they actually receive. The request tracker compares those user-entered quotes by amount and delivery days. It does not present generated or fabricated quotations as real designer responses. RFQs and quote records use the existing MongoDB-backed store when `MONGO_URI` is configured, otherwise they remain in in-memory demo mode and reset when the server restarts.
 
 The discovery endpoint is `POST /api/designers/search`; shortlist creation remains `POST /api/designers/rfq`; quote recording is `POST /api/designers/rfq/:id/quotes`. All live business discovery uses the existing `SERPAPI_KEY` environment variable. Google Maps listings may be stale or incomplete, so users should confirm business identity, services, price, inclusions, delivery and payment terms directly before committing.
+
+
+## AI-assisted designer response analysis (Feature 4)
+
+For a saved custom-design request, the user can paste an actual WhatsApp or email response received from a shortlisted designer. The backend uses the configured Groq/OpenAI-compatible provider to extract only explicitly stated quotation details: price, delivery timeline, advance, inclusions, exclusions, payment terms and quote validity. Missing or ambiguous terms are called out for clarification.
+
+The AI can draft a polite negotiation or clarification message using the user's saved budget. The user reviews the draft and may open it in WhatsApp; LooksyAI does not send messages, negotiate autonomously, or claim that a counter-offer was accepted. AI-extracted amounts and delivery details are kept in the analysis and are **not** automatically promoted to verified quote records. Users must confirm details and manually save a quotation after checking it with the designer.
+
+Endpoint: `POST /api/designers/rfq/:id/analyze-response` with `designerName` and `message`. Requires the existing `GROQ_API_KEY` (or `AI_API_KEY`) and optional `AI_BASE_URL` / `AI_MODEL`. Pasted designer messages are untrusted input and are sent to the configured AI provider for processing; do not paste payment credentials, identity documents or other sensitive information. AI extraction can be wrong; confirm all terms directly with the designer.
