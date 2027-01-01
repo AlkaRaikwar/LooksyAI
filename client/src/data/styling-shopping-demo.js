@@ -77,6 +77,7 @@ export function buildStylingShoppingDemo(totalBudget = 5000) {
       reviews: 120 + index * 73,
       qualityLabel,
       matchScore,
+      recommended: index === 0,
       matchReasons: [reason],
       description: "Illustrative demo catalogue item; not a verified live retailer listing.",
       image: null,
