@@ -276,3 +276,21 @@
 .shopping-category{margin-top:14px;padding:17px;border:1px solid #eee5dc;border-radius:15px;background:#fffdfa}.shopping-category-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.shopping-category-title h3{font:600 18px 'Playfair Display';margin:0}.shopping-category-title span{font-size:10px;color:#968a7d}.shopping-category .outfit-product{border-color:#f0e9e0;background:#fffefa}.shopping-bottom-back{margin-top:25px}
 @media(max-width:900px){.shopping-rank-grid{grid-template-columns:1fr 1fr}.shopping-rank-card.rank-1{grid-column:1/-1}}
 @media(max-width:600px){.shopping-page-top{padding:20px;border-radius:15px}.shopping-page-stats{grid-template-columns:1fr;gap:8px}.shopping-page-stats>div{padding:12px 15px}.shopping-page-stats strong{font-size:21px}.shopping-rank-grid{grid-template-columns:1fr}.shopping-rank-card.rank-1{grid-column:auto}.shopping-report-heading h2{font-size:23px}.shopping-category{padding:12px}}
+
+
+/* Refined three-card pastel palette: distinct, restrained and cohesive */
+.shopping-rank-card{border-radius:18px;transition:transform .2s ease,box-shadow .2s ease}
+.shopping-rank-card:hover{transform:translateY(-3px);box-shadow:0 13px 30px #78644a18}
+.shopping-rank-card.rank-1{background:linear-gradient(155deg,#fff7e9 0%,#fffdfa 78%);border-color:#ead9b8}
+.shopping-rank-card.rank-2{background:linear-gradient(155deg,#f5f1fb 0%,#fffdfd 78%);border-color:#e4d9f0}
+.shopping-rank-card.rank-2 .shopping-rank-label{color:#8975a6}
+.shopping-rank-card.rank-2 .shopping-rank-label b{background:#eae2f4;color:#796493}
+.shopping-rank-card.rank-2 .shopping-score{color:#8b79a8}
+.shopping-rank-card.rank-3{background:linear-gradient(155deg,#eef5ed 0%,#fffdfb 78%);border-color:#dce8d8}
+.shopping-rank-card.rank-3 .shopping-rank-label{color:#718d70}
+.shopping-rank-card.rank-3 .shopping-rank-label b{background:#e1ecde;color:#668263}
+.shopping-rank-card.rank-3 .shopping-score{color:#789574}
+.shopping-rank-card.rank-1 .shopping-rank-label b{background:#f2e5c9;color:#8a6d3e}
+.shopping-rank-card h3{line-height:1.3}
+.shopping-item{border-top-color:#eee9e2}
+.shopping-item>span{background:#f4eee5}
