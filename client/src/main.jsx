@@ -1020,7 +1020,7 @@ function App() {
               refresh={refresh}
               approvedLookContext={{
                 approved: stylingApproved,
-                description: [stylingBrief, stylingLook?.description].filter(Boolean).join("\\n\\n"),
+                description: [stylingBrief, stylingLook?.description].filter(Boolean).join("\n\n"),
                 occasion: stylingProfile.occasion || "Custom",
                 budget: stylingProfile.budget,
                 imageUrl: stylingLook?.imageUrl || null,
@@ -1433,6 +1433,7 @@ function Designers({ rfqs, notify, refresh, approvedLookContext }) {
                   <article className="designer-analysis-card" key={response.id}>
                     <div className="designer-analysis-heading"><b>{response.designerName}</b><small>{new Date(response.receivedAt).toLocaleString()}</small></div>
                     <p>{analysis.summary}</p>
+                    <p><b>Feasibility:</b> {analysis.feasibility === "feasible" ? "Looks feasible based on the reply" : analysis.feasibility === "needs-adjustment" ? "Needs design or budget adjustment" : "Not clear — ask the designer to confirm"}</p>
                     <div className="designer-analysis-facts">
                       <span><small>Quoted price</small><b>{analysis.quotedPriceINR != null ? `₹${Number(analysis.quotedPriceINR).toLocaleString("en-IN")}` : "Not stated"}</b></span>
                       <span><small>Delivery</small><b>{analysis.deliveryDays != null ? `${analysis.deliveryDays} days` : "Not stated"}</b></span>
