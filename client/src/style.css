@@ -216,3 +216,7 @@
 .designer-negotiation-draft a{font-size:10px;font-weight:700;color:#8b6940;text-decoration:none}
 .designer-ai-disclaimer{display:block;margin-top:9px;line-height:1.5}
 @media(max-width:760px){.designer-response-form{grid-template-columns:1fr}.designer-analysis-facts{grid-template-columns:1fr 1fr}}
+
+/* No-credit styling-generator demo presentation */
+.styling-demo-banner{display:flex;align-items:center;gap:7px;padding:10px 13px;background:#f0e9ff;color:#6840a8;border-bottom:1px solid #e1d4fa;font-size:9px;font-weight:700;letter-spacing:1px}
+.styling-demo-photo-note{padding:10px 12px;border-radius:8px;background:#f4f0fb;color:#725c91;font-size:10px;line-height:1.55}
