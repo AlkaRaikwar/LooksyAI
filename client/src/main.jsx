@@ -61,12 +61,19 @@ function App() {
       text: "Hi! I’m your personal shopping agent. Tell me the occasion, style and budget — I’ll help build your look.",
     },
   ]);
-  const [stylingBrief, setStylingBrief] = useState("");
+  const [stylingBrief, setStylingBrief] = useState("Create a confident college farewell look with a black leather biker jacket over a black-and-white striped top, high-waisted light-wash distressed denim shorts, knee-high black leather boots and a small black crossbody bag. Add subtle silver jewellery and bracelets. Keep the silhouette flattering, slightly fitted and comfortable. Total budget: ₹5,000.");
   const [stylingPhoto, setStylingPhoto] = useState(null);
   const [stylingPhotoConsent, setStylingPhotoConsent] = useState(false);
   const [stylingProfile, setStylingProfile] = useState({
-    occasion: "", aesthetic: "", colour: "", budget: "",
-    desiredImpression: "", fitPreference: "", size: "", height: "", fitNotes: ""
+    occasion: "College Farewell Party",
+    aesthetic: "Edgy modern Indo-Western street style",
+    colour: "Black with subtle silver accents",
+    budget: "5000",
+    desiredImpression: "Confident, graceful and stylish",
+    fitPreference: "Comfortable and slightly fitted",
+    size: "M",
+    height: "5'5\"",
+    fitNotes: "Flattering silhouette; black leather biker jacket, striped top, high-waisted distressed denim shorts, knee-high black boots, black crossbody bag and silver accessories."
   });
   const [stylingBusy, setStylingBusy] = useState(false);
   const [stylingLook, setStylingLook] = useState(null);
@@ -205,8 +212,8 @@ function App() {
           : "";
         setStylingLook({
           status: "demo",
-          imageUrl: "https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=1200&auto=format&fit=crop",
-          description: `Sample styling direction for ${stylingProfile.occasion || "your occasion"}: a polished black evening look with subtle silver details, a defined silhouette and minimal accessories. This is a fixed showcase example, not an AI transformation of the uploaded photo.${refinementText}`,
+          imageUrl: "/assets/looksyai-demo-best-pick.webp",
+          description: `Sample styling direction for ${stylingProfile.occasion || "your occasion"}: a black leather biker jacket over a black-and-white striped top, high-waisted light-wash distressed denim shorts, knee-high black leather boots, a black crossbody bag and subtle silver jewellery. The look is edgy, confident and comfortably fitted, within the sample ₹5,000 budget. This is a fixed showcase example, not an AI transformation of the uploaded photo.${refinementText}`,
           note: "Demo sample only. The image is illustrative and is not generated from your uploaded photo."
         });
         setStylingRefinement("");
