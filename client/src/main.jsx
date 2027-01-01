@@ -250,15 +250,7 @@ function App() {
 
   async function shopApprovedLook() {
     if (!stylingLook || !stylingApproved || shoppingBusy) return;
-    if (STYLING_DEMO_MODE) {
-      notify("Live product matching is disabled in demo mode. No shopping API was called.");
-      return;
-    }
     const budget = Number(stylingProfile.budget);
-    if (!shoppingImageConsent) {
-      notify("Please consent to sharing the generated look preview with Groq for visual product matching.");
-      return;
-    }
     if (!Number.isFinite(budget) || budget <= 0) {
       notify("Enter your total outfit budget in INR before searching.");
       return;
@@ -266,6 +258,17 @@ function App() {
     setShoppingBusy(true);
     setOutfitShopping(null);
     try {
+      if (STYLING_DEMO_MODE) {
+        const { buildStylingShoppingDemo } = await import("./data/styling-shopping-demo.js");
+        await new Promise((resolve) => setTimeout(resolve, 650));
+        setOutfitShopping(buildStylingShoppingDemo(budget));
+        notify("Demo product comparison is ready. These are illustrative sample listings, not live stock.");
+        return;
+      }
+      if (!shoppingImageConsent) {
+        notify("Please consent to sharing the generated look preview with Groq for visual product matching.");
+        return;
+      }
       const result = await api("/styling/shop-approved-look", {
         method: "POST",
         body: JSON.stringify({
@@ -788,28 +791,29 @@ function App() {
                           </div>
                         ) : (
                           <>
-                            <div className="styling-approved"><b>Demo look approved</b><span>This showcase runs without live retailer search. Real product matching can be enabled when live integrations are available.</span></div>
-                            {!STYLING_DEMO_MODE && <div className="approved-shopping">
+                            <div className="styling-approved"><b>Look approved</b><span>{STYLING_DEMO_MODE ? "Explore a multi-platform shopping demo with sample products and illustrative prices. No retailer APIs are called." : "Your approved look is ready for product matching."}</span></div>
+                            <div className="approved-shopping">
                             <label htmlFor="approved-look-budget">Total outfit budget (INR)</label>
                             <div className="approved-shopping-controls">
                               <input id="approved-look-budget" type="number" min="1" max="10000000" value={stylingProfile.budget} onChange={(event) => {
                                 setStylingProfile(current => ({ ...current, budget: event.target.value }));
                                 setOutfitShopping(null);
                               }} placeholder="e.g. 5000" />
-                              <button className="primary" disabled={shoppingBusy || !stylingProfile.budget || !shoppingImageConsent} onClick={shopApprovedLook}>
-                                {shoppingBusy ? "Finding products..." : "Find products for this look"}
+                              <button className="primary" disabled={shoppingBusy || !stylingProfile.budget || (!STYLING_DEMO_MODE && !shoppingImageConsent)} onClick={shopApprovedLook}>
+                                {shoppingBusy ? "Finding products..." : "Compare products across platforms"}
                               </button>
                             </div>
-                            <label className="approved-look-consent"><input type="checkbox" checked={shoppingImageConsent} onChange={(event) => { setShoppingImageConsent(event.target.checked); if (!event.target.checked) setOutfitShopping(null); }} /> Share this generated outfit preview with Groq so the shopping agent can visually identify the garments, footwear and accessories. This is separate from the earlier fal.ai photo consent.</label>
-                            <small>Search uses live Google Shopping listings via SerpApi. Prices and availability can change on retailer sites.</small>
-                          </div>}
+                            {!STYLING_DEMO_MODE && <label className="approved-look-consent"><input type="checkbox" checked={shoppingImageConsent} onChange={(event) => { setShoppingImageConsent(event.target.checked); if (!event.target.checked) setOutfitShopping(null); }} /> Share this generated outfit preview with Groq so the shopping agent can visually identify the garments, footwear and accessories. This is separate from the earlier fal.ai photo consent.</label>}
+                            <small>{STYLING_DEMO_MODE ? "Demo data only: product names, prices, ratings and sample comparisons are illustrative, not verified listings or stock." : "Search uses live Google Shopping listings via SerpApi. Prices and availability can change on retailer sites."}</small>
+                          </div>
                           {outfitShopping && (
                             <div className="outfit-shopping-results">
+                              {outfitShopping.demo && <p className="outfit-budget-note">DEMO CATALOGUE — Product names, prices, ratings, quality labels and match scores are illustrative sample data, not verified live listings or stock. Retailer links open platform search pages.</p>}
                               <div className="outfit-shopping-summary">
-                                <b>Shopping results</b>
+                                <b>{outfitShopping.demo ? "Multi-platform sample comparison" : "Shopping results"}</b>
                                 <span>{outfitShopping.matchedComponents} of {outfitShopping.componentCount} outfit categories matched</span>
                                 {outfitShopping.recommendedTotal !== null && (
-                                  <strong>Lowest listed combination: ₹{Number(outfitShopping.recommendedTotal).toLocaleString("en-IN")} / ₹{Number(outfitShopping.totalBudget).toLocaleString("en-IN")}</strong>
+                                  <strong>{outfitShopping.demo ? "Suggested sample combination" : "Lowest listed combination"}: ₹{Number(outfitShopping.recommendedTotal).toLocaleString("en-IN")} / ₹{Number(outfitShopping.totalBudget).toLocaleString("en-IN")}</strong>
                                 )}
                               </div>
                               {outfitShopping.components.map((component) => (
@@ -824,11 +828,14 @@ function App() {
                                         <article className="outfit-product" key={product.id}>
                                           {product.image ? <img src={product.image} alt={product.name} loading="lazy" /> : <div className="outfit-product-no-image">No image</div>}
                                           <div className="outfit-product-info">
-                                            <b>{product.name}</b>
+                                            <b>{product.name} {product.recommended && <em className="outfit-product-best-pick">Best match</em>}</b>
                                             <span>{product.source}</span>
                                             <strong>{product.price === null ? "Price not listed" : "₹" + Number(product.price).toLocaleString("en-IN")}</strong>
-                                            {product.rating !== null && <small>Rating: {product.rating}/5</small>}
-                                            {product.link && <a href={product.link} target="_blank" rel="noreferrer">View retailer listing ↗</a>}
+                                            {product.qualityLabel && <small>Quality: {product.qualityLabel}</small>}
+                                            {product.matchScore !== undefined && <small>Look match: {product.matchScore}%</small>}
+                                            {product.rating !== null && <small>Sample rating: {product.rating}/5</small>}
+                                            {product.matchReasons?.length > 0 && <small>{product.matchReasons.join(" · ")}</small>}
+                                            {product.link && <a href={product.link} target="_blank" rel="noreferrer">{STYLING_DEMO_MODE ? "Search on retailer ↗" : "View retailer listing ↗"}</a>}
                                           </div>
                                         </article>
                                       ))}
