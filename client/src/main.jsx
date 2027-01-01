@@ -808,11 +808,12 @@ function App() {
                           </div>
                           {outfitShopping && (
                             <div className="outfit-shopping-results">
+                              {outfitShopping.demo && <p className="outfit-budget-note">DEMO CATALOGUE — Product names, prices, ratings, quality labels and match scores are illustrative sample data, not verified live listings or stock. Retailer links open platform search pages.</p>}
                               <div className="outfit-shopping-summary">
-                                <b>Shopping results</b>
+                                <b>{outfitShopping.demo ? "Multi-platform sample comparison" : "Shopping results"}</b>
                                 <span>{outfitShopping.matchedComponents} of {outfitShopping.componentCount} outfit categories matched</span>
                                 {outfitShopping.recommendedTotal !== null && (
-                                  <strong>Lowest listed combination: ₹{Number(outfitShopping.recommendedTotal).toLocaleString("en-IN")} / ₹{Number(outfitShopping.totalBudget).toLocaleString("en-IN")}</strong>
+                                  <strong>{outfitShopping.demo ? "Suggested sample combination" : "Lowest listed combination"}: ₹{Number(outfitShopping.recommendedTotal).toLocaleString("en-IN")} / ₹{Number(outfitShopping.totalBudget).toLocaleString("en-IN")}</strong>
                                 )}
                               </div>
                               {outfitShopping.components.map((component) => (
@@ -827,7 +828,7 @@ function App() {
                                         <article className="outfit-product" key={product.id}>
                                           {product.image ? <img src={product.image} alt={product.name} loading="lazy" /> : <div className="outfit-product-no-image">No image</div>}
                                           <div className="outfit-product-info">
-                                            <b>{product.name}</b>
+                                            <b>{product.name} {product.recommended && <em className="outfit-product-best-pick">Best match</em>}</b>
                                             <span>{product.source}</span>
                                             <strong>{product.price === null ? "Price not listed" : "₹" + Number(product.price).toLocaleString("en-IN")}</strong>
                                             {product.qualityLabel && <small>Quality: {product.qualityLabel}</small>}
