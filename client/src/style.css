@@ -221,3 +221,24 @@
 /* No-credit styling-generator demo presentation */
 .styling-demo-banner{display:flex;align-items:center;gap:7px;padding:10px 13px;background:#f0e9ff;color:#6840a8;border-bottom:1px solid #e1d4fa;font-size:9px;font-weight:700;letter-spacing:1px}
 .styling-demo-photo-note{padding:10px 12px;border-radius:8px;background:#f4f0fb;color:#725c91;font-size:10px;line-height:1.55}
+
+.final-outfit-report{margin:20px 0 25px;padding:20px;background:#f7f3ec;border:1px solid #e8dfd1;border-radius:13px}
+.final-report-heading h3{font:600 23px 'Playfair Display';margin:6px 0}
+.final-report-heading p,.final-report-disclaimer{font-size:10px;line-height:1.6;color:#898174}
+.final-outfit-option{background:#fffefa;border:1px solid #e8e1d6;border-radius:11px;padding:15px;margin-top:13px}
+.final-option-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.final-option-top>div:first-child{display:flex;align-items:center;gap:11px}
+.final-rank{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:#eee5d7;color:#765a37;font-weight:700}
+.final-option-top b,.final-option-top small,.final-option-total small,.final-option-total strong{display:block}
+.final-option-top small,.final-option-total small{font-size:10px;color:#92897d;margin-top:4px}
+.final-option-total{text-align:right}.final-option-total strong{font:600 22px 'Playfair Display';margin-top:3px}
+.final-option-budget{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #eee8df;font-size:10px;color:#8c8478}
+.budget-positive{color:#527d5b}.budget-over{color:#a34f46}
+.final-option-product{display:grid;grid-template-columns:24px 1fr auto;align-items:center;gap:9px;padding:10px 0;border-bottom:1px solid #f0ebe3}
+.final-option-product:last-child{border-bottom:0}
+.final-product-number{width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:#f2eee7;color:#796548;font-size:10px}
+.final-option-product b,.final-option-product small{display:block}
+.final-option-product b{font-size:11px}.final-option-product small{font-size:9px;color:#8c857a;margin-top:3px;line-height:1.4}
+.final-option-product>strong{font-size:11px;white-space:nowrap}
+.final-report-disclaimer{margin:12px 0 0}
+@media(max-width:560px){.final-outfit-report{padding:13px}.final-option-top{align-items:flex-start}.final-option-total strong{font-size:19px}.final-option-product{grid-template-columns:22px 1fr auto;gap:7px}}

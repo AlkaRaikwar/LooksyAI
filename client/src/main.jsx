@@ -259,9 +259,9 @@ function App() {
     setOutfitShopping(null);
     try {
       if (STYLING_DEMO_MODE) {
-        const { buildStylingShoppingDemo } = await import("./data/styling-shopping-demo.js");
+        const { buildStylingShoppingDemo, buildFinalOutfitReport } = await import("./data/styling-shopping-demo.js");
         await new Promise((resolve) => setTimeout(resolve, 650));
-        setOutfitShopping(buildStylingShoppingDemo(budget));
+        const demoResults = buildStylingShoppingDemo(budget);\n        demoResults.finalReport = buildFinalOutfitReport(demoResults);\n        setOutfitShopping(demoResults);
         notify("Demo product comparison is ready. These are illustrative sample listings, not live stock.");
         return;
       }
@@ -816,6 +816,37 @@ function App() {
                                   <strong>{outfitShopping.demo ? "Suggested sample combination" : "Lowest listed combination"}: ₹{Number(outfitShopping.recommendedTotal).toLocaleString("en-IN")} / ₹{Number(outfitShopping.totalBudget).toLocaleString("en-IN")}</strong>
                                 )}
                               </div>
+                              {outfitShopping.finalReport?.length > 0 && (
+                                <section className="final-outfit-report">
+                                  <div className="final-report-heading">
+                                    <div className="eyebrow">LOOKSYAI'S FINAL SELECTION</div>
+                                    <h3>Complete outfit recommendation report</h3>
+                                    <p>Ranked by visual match, indicative quality, customer rating and total cost.</p>
+                                  </div>
+                                  {outfitShopping.finalReport.map((option) => (
+                                    <article className="final-outfit-option" key={option.rank}>
+                                      <div className="final-option-top">
+                                        <div><span className="final-rank">#{option.rank}</span><div><b>{option.title}</b><small>{option.score}% overall suitability</small></div></div>
+                                        <div className="final-option-total"><small>Total payable</small><strong>₹{option.total.toLocaleString("en-IN")}</strong></div>
+                                      </div>
+                                      <div className="final-option-budget">
+                                        <span>Budget ₹{Number(outfitShopping.totalBudget).toLocaleString("en-IN")}</span>
+                                        <b className={option.remaining >= 0 ? "budget-positive" : "budget-over"}>{option.remaining >= 0 ? `₹${option.remaining.toLocaleString("en-IN")} remaining` : `₹${Math.abs(option.remaining).toLocaleString("en-IN")} over budget`}</b>
+                                      </div>
+                                      <div className="final-option-products">
+                                        {option.products.map((product, index) => (
+                                          <div className="final-option-product" key={product.id}>
+                                            <span className="final-product-number">{index + 1}</span>
+                                            <div><b>{product.componentName}</b><small>{product.name} · {product.source}</small><small>{product.matchScore}% look match · {product.qualityLabel} quality</small></div>
+                                            <strong>₹{Number(product.price).toLocaleString("en-IN")}</strong>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </article>
+                                  ))}
+                                  <p className="final-report-disclaimer">Demo report: scores, quality labels, ratings and prices are illustrative sample data, not independently verified product assessments or live checkout totals.</p>
+                                </section>
+                              )}
                               {outfitShopping.components.map((component) => (
                                 <div className="outfit-component" key={component.key}>
                                   <div className="outfit-component-heading">

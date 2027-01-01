@@ -109,3 +109,53 @@ export function buildStylingShoppingDemo(totalBudget = 5000) {
     components
   };
 }
+
+
+const reportOrder = ["jacket", "top", "shorts", "jewellery", "boots"];
+const qualityScore = (label) => ({ Premium: 100, Good: 88, Value: 76, Entry: 60 }[label] || 70);
+const productScore = (product) =>
+  product.matchScore * 0.55 +
+  qualityScore(product.qualityLabel) * 0.25 +
+  (Number(product.rating) / 5) * 100 * 0.20;
+
+export function buildFinalOutfitReport(shopping) {
+  if (!shopping?.components?.length) return [];
+  const ordered = reportOrder
+    .map((key) => shopping.components.find((item) => item.key === key))
+    .filter((item) => item?.products?.length);
+
+  if (!ordered.length) return [];
+  let combinations = [{ products: [], scoreTotal: 0, total: 0 }];
+  for (const component of ordered) {
+    const next = [];
+    for (const combo of combinations) {
+      for (const product of component.products) {
+        if (product.price == null) continue;
+        next.push({
+          products: [...combo.products, { ...product, componentName: component.name }],
+          scoreTotal: combo.scoreTotal + productScore(product),
+          total: combo.total + Number(product.price)
+        });
+      }
+    }
+    combinations = next;
+  }
+  return combinations
+    .map((combo) => ({
+      ...combo,
+      score: Math.round(combo.scoreTotal / combo.products.length),
+      withinBudget: combo.total <= Number(shopping.totalBudget)
+    }))
+    .sort((a, b) =>
+      Number(b.withinBudget) - Number(a.withinBudget) ||
+      b.score - a.score ||
+      a.total - b.total
+    )
+    .slice(0, 3)
+    .map((combo, index) => ({
+      ...combo,
+      rank: index + 1,
+      title: ["Most Accurate", "2nd Most Accurate", "3rd Most Accurate"][index],
+      remaining: Number(shopping.totalBudget) - combo.total
+    }));
+}
