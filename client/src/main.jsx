@@ -1024,7 +1024,7 @@ function App() {
                 occasion: stylingProfile.occasion || "Custom",
                 budget: stylingProfile.budget,
                 imageUrl: stylingLook?.imageUrl || null,
-                referenceImageUrl: /^https?:\\/\\//i.test(stylingLook?.imageUrl || "") ? stylingLook.imageUrl : null
+                referenceImageUrl: String(stylingLook?.imageUrl || "").startsWith("https://") || String(stylingLook?.imageUrl || "").startsWith("http://") ? stylingLook.imageUrl : null
               }}
             />
           )}
