@@ -24,6 +24,10 @@ const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || ""
 ).replace(/\/$/, "");
 
+// Demo mode is on by default so the styling flow can be presented without provider credits.
+// Set VITE_STYLING_DEMO_MODE=false in the frontend environment to use live fal.ai generation.
+const STYLING_DEMO_MODE = import.meta.env.VITE_STYLING_DEMO_MODE !== "false";
+
 const api = async (path, opts = {}) => {
   const response = await fetch(`${API_BASE_URL}/api${path}`, {
     headers: { "Content-Type": "application/json" },
@@ -183,7 +187,7 @@ function App() {
       notify("First describe the outfit and occasion you want.");
       return;
     }
-    if (stylingPhoto && !stylingPhotoConsent) {
+    if (!STYLING_DEMO_MODE && stylingPhoto && !stylingPhotoConsent) {
       notify("Please review and accept the photo-sharing consent before generating.");
       return;
     }
@@ -193,6 +197,23 @@ function App() {
     setShoppingImageConsent(false);
     setOutfitShopping(null);
     try {
+      if (STYLING_DEMO_MODE) {
+        // Static illustrative sample: no API request, photo upload, or provider credits.
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        const refinementText = refinement.trim()
+          ? ` Requested adjustment: ${refinement.trim()}`
+          : "";
+        setStylingLook({
+          status: "demo",
+          imageUrl: "https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=1200&auto=format&fit=crop",
+          description: `Sample styling direction for ${stylingProfile.occasion || "your occasion"}: a polished black evening look with subtle silver details, a defined silhouette and minimal accessories. This is a fixed showcase example, not an AI transformation of the uploaded photo.${refinementText}`,
+          note: "Demo sample only. The image is illustrative and is not generated from your uploaded photo."
+        });
+        setStylingRefinement("");
+        notify("Demo look is ready. No fal.ai credits were used.");
+        return;
+      }
+
       const result = await api("/styling/looks", {
         method: "POST",
         body: JSON.stringify({
@@ -724,7 +745,7 @@ function App() {
                       </>
                     )}
 
-                    <button className="primary styling-generate" disabled={stylingBusy || !stylingBrief.trim() || (Boolean(stylingPhoto) && !stylingPhotoConsent)} onClick={() => generateStylingLook()}>
+                    <button className="primary styling-generate" disabled={stylingBusy || !stylingBrief.trim() || (!STYLING_DEMO_MODE && Boolean(stylingPhoto) && !stylingPhotoConsent)} onClick={() => generateStylingLook()}>
                       <Sparkles size={16} /> {stylingBusy ? "Creating your look..." : "Generate my look"}
                     </button>
                   </div>
@@ -736,7 +757,7 @@ function App() {
                         <div className="styling-result-copy">
                           <div className="eyebrow">YOUR PROPOSED LOOK</div>
                           <p>{stylingLook.description || "Review the complete outfit concept above."}</p>
-                          <small>{stylingLook.note} Preview link expires after one hour.</small>
+                          <small>{stylingLook.note} {stylingLook.status === "demo" ? "This is a fixed sample, not a personalized image transformation." : "Preview link expires after one hour."}</small>
                         </div>
                         {!stylingApproved ? (
                           <div className="styling-review">
@@ -818,7 +839,7 @@ function App() {
                     )}
                   </div>
                 </div>
-                <p className="styling-privacy-note">Personal photos are optional. If you upload one, it is sent to fal.ai only after your consent. The temporary fal.ai CDN links are publicly accessible to anyone who has the URL until expiry. Request-history storage is disabled, and uploaded reference / generated media are configured for one-hour expiry.</p>
+                <p className="styling-privacy-note">{STYLING_DEMO_MODE ? "Demo mode is active: the form and preview flow use a fixed sample image. Uploaded reference photos remain in the browser and are not sent to fal.ai." : "Personal photos are optional. If you upload one, it is sent to fal.ai only after your consent. The temporary fal.ai CDN links are publicly accessible to anyone who has the URL until expiry. Request-history storage is disabled, and uploaded reference / generated media are configured for one-hour expiry."}</p>
               </section>
 
               <section className="products-section">
