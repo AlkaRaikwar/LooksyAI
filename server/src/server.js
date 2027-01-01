@@ -421,12 +421,14 @@ app.post("/api/designers/rfq", async (req, res, next) => {
       rating: item?.rating != null && Number.isFinite(Number(item.rating)) ? Number(item.rating) : null,
       mapsUrl: safePublicHttpUrl(item?.mapsUrl),
     })).filter(item => item.id && item.name && item.address);
+    const referenceImageUrl = safePublicHttpUrl(req.body?.referenceImageUrl);
     const record = await addRecord("rfq", {
       description,
       occasion: occasion.slice(0, 100),
       budget,
       location,
       designers: safeDesigners,
+      referenceImageUrl,
       quotes: [],
       status: "shortlisted-awaiting-user-contact",
       contactStatus: "not-contacted-by-looksyai"
@@ -462,9 +464,55 @@ app.post("/api/designers/rfq/:id/quotes", async (req, res, next) => {
       error.code = "RFQ_NOT_FOUND";
       throw error;
     }
-    const quote = { id: randomUUID(), designerName, amount, deliveryDays, notes, recordedAt: new Date().toISOString(), source: "user-entered-designer-quotation" };
+    const recordedAt = new Date();
+    const estimatedDeliveryDate = new Date(recordedAt.getTime() + deliveryDays * 24 * 60 * 60 * 1000).toISOString();
+    const quote = { id: randomUUID(), designerName, amount, deliveryDays, estimatedDeliveryDate, notes, recordedAt: recordedAt.toISOString(), source: "user-entered-designer-quotation", status: "pending-user-approval" };
     const updated = await updateRecord("rfq", req.params.id, { quotes: [...(existing.quotes || []), quote], status: "quotes-collected" });
     res.status(201).json(updated);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Explicitly approve one received quote. An over-budget quote requires a second acknowledgement.
+app.post("/api/designers/rfq/:id/quotes/:quoteId/approve", async (req, res, next) => {
+  try {
+    if (req.body?.approved !== true) {
+      const error = new Error("Explicit user approval is required.");
+      error.status = 400;
+      error.code = "QUOTE_APPROVAL_REQUIRED";
+      throw error;
+    }
+    const records = await listRecords("rfq");
+    const existing = records.find(item => item.id === req.params.id);
+    if (!existing) {
+      const error = new Error("Custom design request not found.");
+      error.status = 404;
+      error.code = "RFQ_NOT_FOUND";
+      throw error;
+    }
+    const quote = (existing.quotes || []).find(item => item.id === req.params.quoteId);
+    if (!quote) {
+      const error = new Error("Quotation not found.");
+      error.status = 404;
+      error.code = "QUOTE_NOT_FOUND";
+      throw error;
+    }
+    const overBudget = Number(quote.amount) > Number(existing.budget);
+    if (overBudget && req.body?.overBudgetAcknowledged !== true) {
+      const error = new Error("This quotation exceeds the saved budget. Explicitly acknowledge the over-budget amount before approval.");
+      error.status = 400;
+      error.code = "OVER_BUDGET_APPROVAL_REQUIRED";
+      throw error;
+    }
+    const approvedAt = new Date().toISOString();
+    const quotes = (existing.quotes || []).map(item => ({
+      ...item,
+      status: item.id === quote.id ? "approved" : item.status === "approved" ? "not-selected" : item.status,
+      ...(item.id === quote.id ? { approvedAt, overBudgetApproved: overBudget } : {})
+    }));
+    const updated = await updateRecord("rfq", req.params.id, { quotes, approvedQuoteId: quote.id, status: "quote-approved" });
+    res.json({ request: updated, approvedQuote: quotes.find(item => item.id === quote.id) });
   } catch (error) {
     next(error);
   }
