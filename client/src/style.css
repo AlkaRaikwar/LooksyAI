@@ -136,6 +136,7 @@
 .outfit-product-no-image{display:grid;place-items:center;color:#9a9184;font-size:9px;text-align:center}
 .outfit-product-info{display:flex;flex-direction:column;gap:4px;min-width:0}
 .outfit-product-info b{font-size:10px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.outfit-product-best-pick{display:inline-block;margin-left:4px;padding:2px 5px;border-radius:4px;background:#eee7fb;color:#6842a5;font-size:8px;font-style:normal;white-space:nowrap;vertical-align:middle}
 .outfit-product-info span,.outfit-product-info small{font-size:9px;color:#8e867a}
 .outfit-product-info strong{font-size:12px}
 .outfit-product-info a{font-size:9px;color:#8c6b42;font-weight:700;text-decoration:none;margin-top:auto}
