@@ -81,6 +81,7 @@ function App() {
   const [stylingApproved, setStylingApproved] = useState(false);
   const [shoppingBusy, setShoppingBusy] = useState(false);
   const [outfitShopping, setOutfitShopping] = useState(null);
+  const [shoppingPage, setShoppingPage] = useState(false);
   const [shoppingImageConsent, setShoppingImageConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -489,8 +490,45 @@ function App() {
           </div>
         </header>
 
-        <div className="content">
+        <div className={shoppingPage ? "content shopping-page-active" : "content"}>
           {notice && <div className="notice">{notice}</div>}
+
+          {shoppingPage && outfitShopping && (
+            <section className="shopping-page">
+              <div className="shopping-page-top">
+                <button className="shopping-back" onClick={() => setShoppingPage(false)}>← Back to styling studio</button>
+                <span className="shopping-page-kicker"><Sparkles size={14}/> YOUR PERSONAL SHOPPING EDIT</span>
+                <h1>Your look, <em>beautifully put together.</em></h1>
+                <p>Compare the complete outfit combinations selected around your style and budget.</p>
+              </div>
+              <div className="shopping-page-stats">
+                <div><small>YOUR TOTAL BUDGET</small><strong>₹{Number(outfitShopping.totalBudget).toLocaleString("en-IN")}</strong></div>
+                <div><small>OUTFIT CATEGORIES</small><strong>{outfitShopping.matchedComponents}/{outfitShopping.componentCount}</strong></div>
+                <div><small>RECOMMENDED TOTAL</small><strong>₹{Number(outfitShopping.recommendedTotal || 0).toLocaleString("en-IN")}</strong></div>
+              </div>
+              {outfitShopping.demo && <p className="shopping-demo-note">✨ DEMO COLLECTION · Product details, ratings and prices are illustrative samples, not verified live listings or stock.</p>}
+              {outfitShopping.finalReport?.length > 0 && (
+                <section className="shopping-report">
+                  <div className="shopping-report-heading"><span>THE LOOKSYAI EDIT</span><h2>Three ways to complete your look</h2><p>Ranked by visual match, indicative quality, customer rating and total cost.</p></div>
+                  <div className="shopping-rank-grid">
+                    {outfitShopping.finalReport.map((option) => (
+                      <article className={`shopping-rank-card rank-${option.rank}`} key={option.rank}>
+                        <div className="shopping-rank-label"><span>{option.rank === 1 ? "✦ BEST MATCH" : option.rank === 2 ? "ALSO A GREAT MATCH" : "BUDGET ALTERNATIVE"}</span><b>#{option.rank}</b></div>
+                        <h3>{option.title}</h3><div className="shopping-score">{option.score}% <small>style match</small></div>
+                        <div className="shopping-total"><small>TOTAL PAYABLE</small><strong>₹{option.total.toLocaleString("en-IN")}</strong></div>
+                        <div className={option.remaining >= 0 ? "shopping-budget-good" : "shopping-budget-over"}>{option.remaining >= 0 ? `₹${option.remaining.toLocaleString("en-IN")} under budget` : `₹${Math.abs(option.remaining).toLocaleString("en-IN")} over budget`}</div>
+                        <div className="shopping-items">{option.products.map((product,index) => <div className="shopping-item" key={product.id}><span>{index+1}</span><div><b>{product.componentName}</b><small>{product.name} · {product.source}</small><small>{product.matchScore}% match · {product.qualityLabel} quality</small></div><strong>₹{Number(product.price).toLocaleString("en-IN")}</strong></div>)}</div>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              )}
+              <section className="shopping-catalogue"><div className="shopping-report-heading"><span>SHOP THE DETAILS</span><h2>Explore each outfit piece</h2><p>Compare available sample listings by category.</p></div>
+                {outfitShopping.components.map(component => <div className="shopping-category" key={component.key}><div className="shopping-category-title"><h3>{component.name}</h3><span>{component.products.length} options</span></div><div className="outfit-product-list">{component.products.map(product => <article className="outfit-product" key={product.id}>{product.image ? <img src={product.image} alt={product.name} loading="lazy"/> : <div className="outfit-product-no-image">No image</div>}<div className="outfit-product-info"><b>{product.name} {product.recommended && <em className="outfit-product-best-pick">Best match</em>}</b><span>{product.source}</span><strong>{product.price === null ? "Price not listed" : `₹${Number(product.price).toLocaleString("en-IN")}`}</strong>{product.qualityLabel && <small>Quality: {product.qualityLabel}</small>}{product.matchScore !== undefined && <small>Look match: {product.matchScore}%</small>}{product.link && <a href={product.link} target="_blank" rel="noreferrer">View retailer search ↗</a>}</div></article>)}</div></div>)}
+              </section>
+              <button className="shopping-back shopping-bottom-back" onClick={() => setShoppingPage(false)}>← Back to styling studio</button>
+            </section>
+          )}
 
           {tab === "Discover" && (
             <>
@@ -801,7 +839,7 @@ function App() {
                                 setStylingProfile(current => ({ ...current, budget: event.target.value }));
                                 setOutfitShopping(null);
                               }} placeholder="e.g. 5000" />
-                              <button className="primary" disabled={shoppingBusy || !stylingProfile.budget || (!STYLING_DEMO_MODE && !shoppingImageConsent)} onClick={shopApprovedLook}>
+                              <button className="primary" disabled={shoppingBusy || !stylingProfile.budget || (!STYLING_DEMO_MODE && !shoppingImageConsent)} onClick={async () => { await shopApprovedLook(); setShoppingPage(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
                                 {shoppingBusy ? "Finding products..." : "Compare products across platforms"}
                               </button>
                             </div>
