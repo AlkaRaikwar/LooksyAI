@@ -831,7 +831,7 @@ function App() {
                           </div>
                         ) : (
                           <>
-                            <div className="styling-approved"><b>Look approved</b><span>{STYLING_DEMO_MODE ? "Explore a multi-platform shopping demo with sample products and illustrative prices. No retailer APIs are called." : "Your approved look is ready for product matching."}</span></div>
+                            <div className="styling-approved"><b>Look approved</b><span>{STYLING_DEMO_MODE ? "Explore a multi-platform shopping demo with sample products and illustrative prices. No retailer APIs are called." : "Your approved look is ready for product matching."}</span><button type="button" className="secondary" onClick={() => { setTab("Designers"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Find a local designer for this look <ArrowUpRight size={14} /></button></div>
                             <div className="approved-shopping">
                             <label htmlFor="approved-look-budget">Total outfit budget (INR)</label>
                             <div className="approved-shopping-controls">
@@ -1018,6 +1018,14 @@ function App() {
               rfqs={rfqs}
               notify={notify}
               refresh={refresh}
+              approvedLookContext={{
+                approved: stylingApproved,
+                description: [stylingBrief, stylingLook?.description].filter(Boolean).join("\n\n"),
+                occasion: stylingProfile.occasion || "Custom",
+                budget: stylingProfile.budget,
+                imageUrl: stylingLook?.imageUrl || null,
+                referenceImageUrl: String(stylingLook?.imageUrl || "").startsWith("https://") || String(stylingLook?.imageUrl || "").startsWith("http://") ? stylingLook.imageUrl : null
+              }}
             />
           )}
 
@@ -1177,10 +1185,11 @@ function Empty({ text }) {
   );
 }
 
-function Designers({ rfqs, notify, refresh }) {
-  const [description, setDescription] = useState("");
-  const [occasion, setOccasion] = useState("Wedding");
-  const [budget, setBudget] = useState(5000);
+function Designers({ rfqs, notify, refresh, approvedLookContext }) {
+  const [description, setDescription] = useState(approvedLookContext?.approved ? approvedLookContext.description : "");
+  const [occasion, setOccasion] = useState(approvedLookContext?.approved ? approvedLookContext.occasion : "Wedding");
+  const [budget, setBudget] = useState(approvedLookContext?.approved ? Number(approvedLookContext.budget) || 5000 : 5000);
+  const [includeReferenceImage, setIncludeReferenceImage] = useState(false);
   const [location, setLocation] = useState("");
   const [designers, setDesigners] = useState([]);
   const [selected, setSelected] = useState([]);
@@ -1201,8 +1210,11 @@ function Designers({ rfqs, notify, refresh }) {
       `Design brief: ${briefText}`,
       `My maximum budget: ₹${Number(details.budget ?? budget).toLocaleString("en-IN")}`,
       `Location: ${details.location || location}`,
-      "Could you please share whether this is feasible, your quotation, what is included, and the expected delivery timeline?"
-    ].join(String.fromCharCode(10));
+      "Could you please confirm feasibility, an itemised quotation, inclusions/exclusions and the expected delivery date?",
+      details.referenceImageUrl || (includeReferenceImage ? approvedLookContext?.referenceImageUrl : null)
+        ? `Approved LooksyAI look reference: ${details.referenceImageUrl || approvedLookContext.referenceImageUrl}`
+        : ""
+    ].filter(Boolean).join(String.fromCharCode(10));
     return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
   }
 
@@ -1239,7 +1251,7 @@ function Designers({ rfqs, notify, refresh }) {
     try {
       await api("/designers/rfq", {
         method: "POST",
-        body: JSON.stringify({ description: description.trim(), occasion, budget: Number(budget), location: location.trim(), designers: chosen })
+        body: JSON.stringify({ description: description.trim(), occasion, budget: Number(budget), location: location.trim(), designers: chosen, referenceImageUrl: includeReferenceImage ? approvedLookContext?.referenceImageUrl : null })
       });
       await refresh();
       notify("Custom design brief and designer shortlist saved.");
@@ -1293,6 +1305,21 @@ function Designers({ rfqs, notify, refresh }) {
       notify(error.message);
     }
   }
+  
+  async function approveQuote(request, quote) {
+    const overBudget = Number(quote.amount) > Number(request.budget);
+    if (overBudget && !window.confirm(`This quote is ₹${(Number(quote.amount) - Number(request.budget)).toLocaleString("en-IN")} over your ₹${Number(request.budget).toLocaleString("en-IN")} budget. Do you explicitly want to approve it?`)) return;
+    try {
+      await api(`/designers/rfq/${encodeURIComponent(request.id)}/quotes/${encodeURIComponent(quote.id)}/approve`, {
+        method: "POST",
+        body: JSON.stringify({ approved: true, overBudgetAcknowledged: overBudget })
+      });
+      await refresh();
+      notify(overBudget ? "Over-budget designer quote approved by you." : "Designer quote approved.");
+    } catch (error) {
+      notify(error.message);
+    }
+  }
 
   return (
     <>
@@ -1322,6 +1349,11 @@ function Designers({ rfqs, notify, refresh }) {
           <label>City / area</label>
           <input required minLength={2} maxLength={120} value={location} onChange={event => setLocation(event.target.value)} placeholder="e.g. Jaipur, Rajasthan" />
           <button className="primary" type="submit" disabled={searchBusy}>{searchBusy ? "Searching local designers..." : "Find local designers"} <ArrowUpRight size={16} /></button>
+          {approvedLookContext?.approved && <div className="designer-approved-reference">
+            <b>Approved LooksyAI look attached to this brief</b>
+            {approvedLookContext.imageUrl && <img src={approvedLookContext.imageUrl} alt="Approved outfit reference" />}
+            <label><input type="checkbox" checked={includeReferenceImage} disabled={!approvedLookContext.referenceImageUrl} onChange={event => setIncludeReferenceImage(event.target.checked)} /> Include the approved look image link in my enquiry {approvedLookContext.referenceImageUrl ? "" : "(temporary demo/local image cannot be shared as a public link)"}</label>
+          </div>}
           <small className="muted">Uses live Google Maps business listings through SerpApi. LooksyAI does not independently verify these businesses or contact them.</small>
         </form>
 
@@ -1370,6 +1402,7 @@ function Designers({ rfqs, notify, refresh }) {
               <span>Not contacted by LooksyAI</span>
             </div>
             <p>{request.description}</p>
+            {request.referenceImageUrl && <a className="designer-reference-link" href={request.referenceImageUrl} target="_blank" rel="noreferrer">Open approved outfit reference ↗</a>}
             <div className="saved-designer-list">
               {(request.designers || []).map(designer => (
                 <div className="saved-designer" key={designer.id}>
@@ -1400,6 +1433,7 @@ function Designers({ rfqs, notify, refresh }) {
                   <article className="designer-analysis-card" key={response.id}>
                     <div className="designer-analysis-heading"><b>{response.designerName}</b><small>{new Date(response.receivedAt).toLocaleString()}</small></div>
                     <p>{analysis.summary}</p>
+                    <p><b>Feasibility:</b> {analysis.feasibility === "feasible" ? "Looks feasible based on the reply" : analysis.feasibility === "needs-adjustment" ? "Needs design or budget adjustment" : "Not clear — ask the designer to confirm"}</p>
                     <div className="designer-analysis-facts">
                       <span><small>Quoted price</small><b>{analysis.quotedPriceINR != null ? `₹${Number(analysis.quotedPriceINR).toLocaleString("en-IN")}` : "Not stated"}</b></span>
                       <span><small>Delivery</small><b>{analysis.deliveryDays != null ? `${analysis.deliveryDays} days` : "Not stated"}</b></span>
@@ -1438,8 +1472,10 @@ function Designers({ rfqs, notify, refresh }) {
               <div className="designer-quotes">
                 <b>Quotes received (lowest amount first)</b>
                 {[...request.quotes].sort((a,b) => a.amount - b.amount || a.deliveryDays - b.deliveryDays).map(quote => (
-                  <div className="designer-quote-row" key={quote.id}>
-                    <strong>{quote.designerName}</strong><span>₹{Number(quote.amount).toLocaleString("en-IN")}</span><span>{quote.deliveryDays} days</span><small>{quote.notes || "No additional notes"} · User-entered quotation</small>
+                  <div className={`designer-quote-row ${quote.status === "approved" ? "approved" : ""}`} key={quote.id}>
+                    <strong>{quote.designerName}</strong><span>₹{Number(quote.amount).toLocaleString("en-IN")}</span><span>{quote.deliveryDays} days · est. {quote.estimatedDeliveryDate ? new Date(quote.estimatedDeliveryDate).toLocaleDateString("en-IN") : "date not recorded"}</span>
+                    <small>{quote.notes || "No additional notes"} · User-entered quotation · {Number(quote.amount) > Number(request.budget) ? `₹${(Number(quote.amount)-Number(request.budget)).toLocaleString("en-IN")} over budget` : `₹${(Number(request.budget)-Number(quote.amount)).toLocaleString("en-IN")} under budget`}</small>
+                    {quote.status === "approved" ? <em>Approved by you</em> : <button type="button" className="secondary" onClick={() => approveQuote(request, quote)}>Approve this quote{Number(quote.amount) > Number(request.budget) ? " (over budget)" : ""}</button>}
                   </div>
                 ))}
               </div>
