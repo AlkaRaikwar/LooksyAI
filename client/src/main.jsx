@@ -243,6 +243,10 @@ function App() {
 
   async function shopApprovedLook() {
     if (!stylingLook || !stylingApproved || shoppingBusy) return;
+    if (STYLING_DEMO_MODE) {
+      notify("Live product matching is disabled in demo mode. No shopping API was called.");
+      return;
+    }
     const budget = Number(stylingProfile.budget);
     if (!shoppingImageConsent) {
       notify("Please consent to sharing the generated look preview with Groq for visual product matching.");
@@ -738,10 +742,14 @@ function App() {
                             }}><X size={13} /> Remove photo</button>
                           </div>
                         </div>
-                        <label className="styling-consent">
-                          <input type="checkbox" checked={stylingPhotoConsent} onChange={(event) => setStylingPhotoConsent(event.target.checked)} />
-                          <span>I agree to send this photo to fal.ai to create my styling preview. The temporary CDN link is publicly accessible to anyone who has the URL until it expires. LooksyAI does not save it; upload and preview are configured to expire after one hour.</span>
-                        </label>
+                        {!STYLING_DEMO_MODE ? (
+                          <label className="styling-consent">
+                            <input type="checkbox" checked={stylingPhotoConsent} onChange={(event) => setStylingPhotoConsent(event.target.checked)} />
+                            <span>I agree to send this photo to fal.ai to create my styling preview. The temporary CDN link is publicly accessible to anyone who has the URL until it expires. LooksyAI does not save it; upload and preview are configured to expire after one hour.</span>
+                          </label>
+                        ) : (
+                          <div className="styling-demo-photo-note">Demo mode is active. Your uploaded photo stays in this browser and is not sent to any image provider.</div>
+                        )}
                       </>
                     )}
 
@@ -751,6 +759,7 @@ function App() {
                   </div>
 
                   <div className="styling-preview">
+                    {STYLING_DEMO_MODE && <div className="styling-demo-banner"><Sparkles size={13} /> DEMO PREVIEW · NO PROVIDER CREDITS USED</div>}
                     {stylingLook ? (
                       <>
                         <img className="styling-result-image" src={stylingLook.imageUrl} alt="Generated personalised outfit concept" referrerPolicy="no-referrer" />
@@ -772,8 +781,8 @@ function App() {
                           </div>
                         ) : (
                           <>
-                            <div className="styling-approved"><b>Look approved</b><span>Next, LooksyAI will search real Google Shopping listings for the pieces in this look. Your total budget stays a hard limit.</span></div>
-                            <div className="approved-shopping">
+                            <div className="styling-approved"><b>Demo look approved</b><span>This showcase runs without live retailer search. Real product matching can be enabled when live integrations are available.</span></div>
+                            {!STYLING_DEMO_MODE && <div className="approved-shopping">
                             <label htmlFor="approved-look-budget">Total outfit budget (INR)</label>
                             <div className="approved-shopping-controls">
                               <input id="approved-look-budget" type="number" min="1" max="10000000" value={stylingProfile.budget} onChange={(event) => {
@@ -786,7 +795,7 @@ function App() {
                             </div>
                             <label className="approved-look-consent"><input type="checkbox" checked={shoppingImageConsent} onChange={(event) => { setShoppingImageConsent(event.target.checked); if (!event.target.checked) setOutfitShopping(null); }} /> Share this generated outfit preview with Groq so the shopping agent can visually identify the garments, footwear and accessories. This is separate from the earlier fal.ai photo consent.</label>
                             <small>Search uses live Google Shopping listings via SerpApi. Prices and availability can change on retailer sites.</small>
-                          </div>
+                          </div>}
                           {outfitShopping && (
                             <div className="outfit-shopping-results">
                               <div className="outfit-shopping-summary">
