@@ -261,7 +261,9 @@ function App() {
       if (STYLING_DEMO_MODE) {
         const { buildStylingShoppingDemo, buildFinalOutfitReport } = await import("./data/styling-shopping-demo.js");
         await new Promise((resolve) => setTimeout(resolve, 650));
-        const demoResults = buildStylingShoppingDemo(budget);\n        demoResults.finalReport = buildFinalOutfitReport(demoResults);\n        setOutfitShopping(demoResults);
+        const demoResults = buildStylingShoppingDemo(budget);
+        demoResults.finalReport = buildFinalOutfitReport(demoResults);
+        setOutfitShopping(demoResults);
         notify("Demo product comparison is ready. These are illustrative sample listings, not live stock.");
         return;
       }
