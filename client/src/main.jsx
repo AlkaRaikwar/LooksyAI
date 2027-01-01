@@ -517,7 +517,7 @@ function App() {
                         <h3>{option.title}</h3><div className="shopping-score">{option.score}% <small>style match</small></div>
                         <div className="shopping-total"><small>TOTAL PAYABLE</small><strong>₹{option.total.toLocaleString("en-IN")}</strong></div>
                         <div className={option.remaining >= 0 ? "shopping-budget-good" : "shopping-budget-over"}>{option.remaining >= 0 ? `₹${option.remaining.toLocaleString("en-IN")} under budget` : `₹${Math.abs(option.remaining).toLocaleString("en-IN")} over budget`}</div>
-                        <div className="shopping-items">{option.products.map((product,index) => <div className="shopping-item" key={product.id}><span>{index+1}</span><div><b>{product.componentName}</b><small>{product.name} · {product.source}</small><small>{product.matchScore}% match · {product.qualityLabel} quality</small></div><strong>₹{Number(product.price).toLocaleString("en-IN")}</strong></div>)}</div>
+                        <div className="shopping-items">{option.products.map((product,index) => <div className="shopping-item" key={product.id}><span>{index+1}</span><div><b>{product.componentName}</b><small>{product.name} · {product.source}</small><small>{product.matchScore}% match · {product.qualityLabel} quality</small>{product.link && <a href={product.link} target="_blank" rel="noreferrer">View product ↗</a>}</div><strong>₹{Number(product.price).toLocaleString("en-IN")}</strong></div>)}</div>
                       </article>
                     ))}
                   </div>
