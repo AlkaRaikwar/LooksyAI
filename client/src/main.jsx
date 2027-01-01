@@ -846,7 +846,7 @@ function App() {
                             {!STYLING_DEMO_MODE && <label className="approved-look-consent"><input type="checkbox" checked={shoppingImageConsent} onChange={(event) => { setShoppingImageConsent(event.target.checked); if (!event.target.checked) setOutfitShopping(null); }} /> Share this generated outfit preview with Groq so the shopping agent can visually identify the garments, footwear and accessories. This is separate from the earlier fal.ai photo consent.</label>}
                             <small>{STYLING_DEMO_MODE ? "Demo data only: product names, prices, ratings and sample comparisons are illustrative, not verified listings or stock." : "Search uses live Google Shopping listings via SerpApi. Prices and availability can change on retailer sites."}</small>
                           </div>
-                          {outfitShopping && (
+                          {outfitShopping && !shoppingPage && (
                             <div className="outfit-shopping-results">
                               {outfitShopping.demo && <p className="outfit-budget-note">DEMO CATALOGUE — Product names, prices, ratings, quality labels and match scores are illustrative sample data, not verified live listings or stock. Retailer links open platform search pages.</p>}
                               <div className="outfit-shopping-summary">
